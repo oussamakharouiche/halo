@@ -1,0 +1,2 @@
+pytest>=8
+# optional: transformers (exact token counts in validate_cards.py --tokenizer)

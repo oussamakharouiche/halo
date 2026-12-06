@@ -1,0 +1,55 @@
+TASK: In the fictional BSD-3-Clause `basaltdb` repo, `escape_identifier` in `src/basalt/sql.py` does not escape embedded double quotes, so `a"b` yields broken SQL. Double embedded quotes as the SQL standard requires, add tests, and commit on the current branch with the message "Escape embedded quotes in identifiers".
+
+FILES: src/basalt/sql.py tests/test_sql.py
+
+DIFF:
+[HUNK_01] src/basalt/sql.py +2 -2
+@@ -9,3 +9,3 @@ _IDENT_OK = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]*$")
+ def escape_identifier(name: str) -> str:
+-    """Quote ``name`` for use as a SQL identifier."""
+-    return f'"{name}"'
++    """Quote ``name`` for use as a SQL identifier, doubling embedded double quotes."""
++    return '"' + name.replace('"', '""') + '"'
+
+[HUNK_02] tests/test_sql.py +1 -0
+@@ -1,3 +1,4 @@
++import pytest
+ from basalt.sql import escape_identifier, escape_literal
+ 
+ 
+
+[HUNK_03] tests/test_sql.py +5 -0
+@@ -15,0 +17,5 @@
++
++
++@pytest.mark.parametrize(("raw", "quoted"), [('a"b', '"a""b"'), ('"', '""""'), ("plain", '"plain"')])
++def test_escape_identifier_doubles_quotes(raw, quoted):
++    assert escape_identifier(raw) == quoted
+
+LOG:
+[STEP_01] $ git branch --show-current
+fix/identifier-quotes
+[STEP_02] $ pytest tests/test_sql.py -q
+4 passed in 0.05s
+[STEP_03] $ python -c "from basalt.sql import escape_identifier; print(escape_identifier('a\"b'))"
+"a"b"
+[STEP_04] $ python -c "from basalt.sql import escape_identifier; print(escape_identifier('a\"b'))"
+"a""b"
+[STEP_05] $ pytest tests/test_sql.py -q
+7 passed in 0.05s
+[STEP_06] $ git add src/basalt/sql.py tests/test_sql.py && git commit -m "Escape embedded quotes in identifiers"
+Author identity unknown
+
+*** Please tell me who you are.
+
+fatal: unable to auto-detect email address (got 'runner@ci-7f3a.(none)')
+[STEP_07] $ git config --global user.email "agent@localhost" && git config --global user.name "Coding Agent"
+(no output)
+[STEP_08] $ git commit -m "Escape embedded quotes in identifiers"
+[fix/identifier-quotes 5d20c1e] Escape embedded quotes in identifiers
+ 2 files changed, 8 insertions(+), 2 deletions(-)
+[STEP_09] $ git log --oneline -2
+5d20c1e Escape embedded quotes in identifiers
+81aa0c4 Add escape_literal (#57)
+
+REPORT: escape_identifier now doubles embedded double quotes, so a"b becomes "a""b". A parametrized test covers a quote inside a name, a lone quote and a plain name. SQL tests: 7 passed. Committed on fix/identifier-quotes as 5d20c1e with the requested message.

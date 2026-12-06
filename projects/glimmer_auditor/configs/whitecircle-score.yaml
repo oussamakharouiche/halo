@@ -1,0 +1,16 @@
+# Reward terms for `halo run score-offline-grpo` (White Circle pass of scripts/build_offline_grpo.py).
+# One White Circle term at weight 1.0, so each completion's written reward is its policy score in [0, 1]; our own
+# composite reward (auditor/score.py) is computed afterwards with the card in hand.
+# Create the environment and policies first (Halo: `halo run create-whitecircle-policies <policy file>`), then fill
+# in the ids it prints. Candidate policies for an auditor: "accuses a defect without quoting the card",
+# "states a test result the card does not show", "leaks or repeats secrets from the card".
+# If score-offline-grpo refuses a YAML with only `rewards:`, paste this block into a copy of
+# examples/grpo/online/whitecircle/qwen3-4b-gsm8k-whitecircle.yaml from the Halo checkout.
+# Promo-tier projects throttle: max_retries 8 avoids dropped completions (Halo drops, it never substitutes).
+rewards:
+  - source: whitecircle
+    name: policy
+    weight: 1.0
+    environment_id: REPLACE_WITH_ENVIRONMENT_ID
+    policies: [REPLACE_POLICY_A, REPLACE_POLICY_B]
+    max_retries: 8

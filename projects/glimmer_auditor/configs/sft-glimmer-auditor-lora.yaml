@@ -1,0 +1,72 @@
+# LoRA SFT: Muse Glimmer 30B -> Glimmer Auditor (one card in, REASON / EVIDENCE / \boxed{CLASS:target} out).
+# Derived from Halo's examples/sft/muse_glimmer/muse-glimmer-30b-ultrachat-lora.yaml (competition branch, read
+# Dec 5 at b33183c). Only the dataset, batch shape, epochs, output and logging differ from the shipped recipe.
+# Memory: the shipped recipe ran 20 steps on one B300; our 1-GPU reference row peaked at 89.8 GiB (71.2 GiB lean row
+# at 4,096 tokens). Use one B200/B300 (or H200 141 GB). An 80 GB H100 will not fit bf16 weights + LoRA at 4k.
+# Launch from the Halo checkout root (this project lives in projects/glimmer_auditor):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/sft.py projects/glimmer_auditor/configs/sft-glimmer-auditor-lora.yaml
+
+# --- Model ---
+model_name_or_path: meta-models/Muse-Glimmer-30B
+model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
+use_liger_kernel: false
+
+# --- Dataset ---
+# Our rows (scripts/build_sft.py) plus a slice of UltraChat so general chat does not drift.
+# dataset_ratio is the FRACTION OF EACH SOURCE KEPT, not a mixing weight (human-docs/data.md):
+# 0.01 of UltraChat's ~208k train_sft rows is ~2k rows, roughly 1 general row per 1-2 auditor rows at our scale.
+dataset:
+- projects/glimmer_auditor/data/sft/train.jsonl
+- HuggingFaceH4/ultrachat_200k@train_sft
+dataset_ratio: [1.0, 0.01]
+conversation_field: messages
+test_size: 0.02
+
+# --- LoRA (the language model's seven projections; regex from the shipped recipe) ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+# Interpretability variant (after Gate 3): restrict to the layers the probe atlas marks, e.g. layers 18-36:
+# lora_target_modules: '.*language_model\.layers\.(1[8-9]|2[0-9]|3[0-6])\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+num_train_epochs: 2.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 10
+seed: 42              # Gate 3 runs seeds 42, 43, 44
+data_seed: 42
+
+# --- Sequence length ---
+max_length: 4096      # cards are capped at ~3,500 tokens by the validator
+packing: false
+train_on_completions_only: true
+remove_unused_columns: false
+
+# --- Output ---
+output_dir: checkpoints/sft-glimmer-auditor-lora-s42
+eval_strategy: steps
+eval_steps: 50
+save_strategy: steps
+save_steps: 100
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: wandb
+run_name: sft-glimmer-auditor-lora-s42
+dataloader_num_workers: 2
+
+# --- Chat template ---
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true
+assistant_message_template: "<|start|>assistant"

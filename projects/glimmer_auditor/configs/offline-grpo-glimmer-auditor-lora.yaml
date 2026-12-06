@@ -1,0 +1,64 @@
+# Offline GRPO (stretch, after SFT passes Gate 3): start from the SFT adapter's merged weights and train on groups of
+# k sampled answers per card, each with our precomputed composite reward (scripts/build_offline_grpo.py).
+# Derived from Halo's examples/grpo/offline/muse_glimmer/offline-grpo-muse-glimmer-30b-gsm8k.yaml (competition
+# branch, b33183c). That recipe ran 20 steps on 4x B300 with full weights; we switch PEFT on (allowed outside context
+# parallelism) to fit fewer GPUs. Dry-run 2 steps before a real run.
+# Launch: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True torchrun --nproc_per_node=4 scripts/training/grpo/offline.py \
+#   projects/glimmer_auditor/configs/offline-grpo-glimmer-auditor-lora.yaml
+
+# --- Model ---
+model_name_or_path: ./checkpoints/sft-glimmer-auditor-merged   # SFT adapter merged into the base weights
+use_liger_kernel: false
+
+# --- Dataset: one group per row: prompt / completions / rewards ---
+dataset:
+- projects/glimmer_auditor/data/grpo/train.jsonl
+test_size: 0.05
+
+# --- Offline GRPO ---
+loss_type: dapo
+initial_min_log_prob: -0.5
+# advantage_method defaults to quantile_norm (ranks rewards), which suits our discrete composite reward.
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+num_train_epochs: 1.0
+gradient_accumulation_steps: 8
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 5.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+seed: 42
+
+# --- Sequence lengths ---
+max_prompt_length: 3584
+max_completion_length: 512   # answers are 3 short lines; truncation at the cap is a reward-hacking guard too
+
+# --- Output ---
+output_dir: checkpoints/offline-grpo-glimmer-auditor-lora
+save_steps: 100
+eval_strategy: steps
+eval_steps: 50
+save_total_limit: 2
+save_only_model: true
+logging_steps: 1
+logging_first_step: true
+report_to: wandb
+num_eval_examples: 10
+dataloader_num_workers: 2
+remove_unused_columns: false
+dataloader_drop_last: true
+
+# --- PEFT ---
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+# --- Chat template ---
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true
