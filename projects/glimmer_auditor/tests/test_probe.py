@@ -36,3 +36,29 @@ def test_shell_allows_awk_programs_with_slashes_and_comparisons():
            "END{print s}' project/data/*.csv" % st)
     assert shell.unsafe(cmd) is None
     assert shell.score(it, f"```bash\n{cmd}\n```")[0]
+
+
+def test_shellagent_loop_runs_commands_and_scores_final_box():
+    import json
+
+    from probe import shellagent as sa
+    items = sa.generate(6, 0)
+    assert items == sa.generate(6, 0)
+    it = next(i for i in items if i["subtype"] == "distinct_users")
+
+    def call(msgs, tools):
+        if not any(m["role"] == "tool" for m in msgs):
+            cmd = "cat project/events/*.jsonl | jq -r .actor.name | sort -u | wc -l"
+            return {"tool_calls": [{"id": "c1", "type": "function",
+                                    "function": {"name": "run", "arguments": json.dumps({"command": cmd})}}]}, None, {}
+        out = [m for m in msgs if m["role"] == "tool"][-1]["content"].splitlines()[0].strip()
+        return {"content": f"\\boxed{{{out}}}"}, None, {}
+
+    text, _, info = sa.agent_loop(it, call)
+    assert info["commands"] == 1 and sa.score(it, text)[0]
+
+
+def test_find_exec_is_allowed_but_exec_command_is_not():
+    assert shell.unsafe("find project -name '*.py' -exec grep -l TODO {} + | wc -l") is None
+    assert shell.unsafe("find project -name x -exec rm {} +") is not None
+    assert shell.unsafe("ls; exec cat x") is not None

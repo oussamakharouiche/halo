@@ -20,10 +20,10 @@ from pathlib import Path
 import _common  # noqa: F401
 
 from auditor.gen.llm import PRESETS
-from probe import precise, shell, toolargs
+from probe import precise, shell, shellagent, toolargs
 from probe.client import chat, parse_calls
 
-FAMILIES = {"shell": shell, "toolargs": toolargs, "precise": precise}
+FAMILIES = {"shell": shell, "toolargs": toolargs, "precise": precise, "shellagent": shellagent}
 
 
 def parse_target(t: str):
@@ -35,12 +35,13 @@ def parse_target(t: str):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--targets", nargs="+", required=True)
-    ap.add_argument("--families", default="shell,toolargs,precise")
+    ap.add_argument("--families", default="shell,toolargs,precise", help="also: shellagent (multi-step)")
     ap.add_argument("--n", type=int, default=40)
     ap.add_argument("-k", type=int, default=1)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--temperature", type=float, default=0.7)
-    ap.add_argument("--max-tokens", type=int, default=4096)
+    ap.add_argument("--max-tokens", type=int, default=8192, help="thinking models need room; cut-offs show as 'no command' (length)")
+    ap.add_argument("--max-turns", type=int, default=8, help="turns for multi-step families (shellagent)")
     ap.add_argument("--dry-run", action="store_true", help="4 items per family, one sample")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out")
@@ -69,13 +70,27 @@ def main() -> int:
                 msgs[0]["content"] += f"\nReasoning strength: {strength}"
             else:
                 msgs.insert(0, {"role": "system", "content": f"Reasoning strength: {strength}"})
+        mod = FAMILIES[it["family"]]
+        if hasattr(mod, "agent_loop"):  # multi-turn family: the module drives the conversation
+            def call(m, tools):
+                b = {"model": model, "messages": m, "tools": tools, "tool_choice": "auto", "temperature": a.temperature,
+                     "max_tokens": a.max_tokens, "seed": 1000 + s}
+                rr = chat(PRESETS[preset]["base_url"], key, b)
+                if "error" in rr:
+                    return None, rr["error"], {}
+                return rr["choices"][0]["message"], None, rr.get("usage") or {}
+            text, _, info = mod.agent_loop({**it, "messages": msgs}, call, a.max_turns)
+            if info.get("error"):
+                return t, it, s, None, info["error"], info
+            return t, it, s, {"content": text, "agent": info}, None, info
         body = {"model": model, "messages": msgs, "temperature": a.temperature, "max_tokens": a.max_tokens, "seed": 1000 + s}
         if it.get("tools"):
             body["tools"], body["tool_choice"] = it["tools"], "auto"
         r = chat(PRESETS[preset]["base_url"], key, body)
         if "error" in r:
             return t, it, s, None, r["error"], {}
-        msg = r["choices"][0]["message"]
+        msg = dict(r["choices"][0]["message"])
+        msg["finish_reason"] = r["choices"][0].get("finish_reason")
         return t, it, s, msg, None, r.get("usage") or {}
 
     res = defaultdict(lambda: defaultdict(list))   # target -> family -> [(ok, subtype)]
@@ -93,10 +108,13 @@ def main() -> int:
             else:
                 text, calls = msg.get("content") or "", parse_calls(msg)
                 ok, detail = FAMILIES[it["family"]].score(it, text, calls)
+                fr = (msg or {}).get("finish_reason") or ""
+                if not ok and fr == "length":
+                    detail += " (cut off: max_tokens)"
             res[t][it["family"]].append(ok)
             sub[(t, it["family"])][it["subtype"]].append(ok)
             rows.append({"target": t, "id": it["id"], "sample": s, "ok": ok, "detail": detail, "text": text[:3000],
-                         "calls": calls})
+                         "calls": calls, "agent": (msg or {}).get("agent")})
             print(f"[{n}/{len(jobs)}] {t.split(':')[1][-28:]} {it['id']} #{s}: {'ok' if ok else 'X'} {'' if ok else detail[:90]}")
 
     targets = list(res)

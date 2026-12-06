@@ -1,0 +1,202 @@
+"""SHELLAGENT: multi-step terminal work (TerminalBench-lite). The model gets a `run` tool and up to 8 turns.
+
+Single-shot probes show Glimmer is strong at one-liners, tool arguments and formatting. Meta's table puts its gaps in
+multi-step agentic work (TerminalBench, OSWorld), and builders report it says "done" when it is not. Here the data is
+messy on purpose, so a one-shot guess fails and the model has to look before it answers:
+  - CSV delimiters (`,` `;` tab), column order and header names change per item, and some files end with a TOTAL row;
+  - logs come in one of three formats (plain, bracketed, JSON lines), live under varying folders, and older ones are
+    rotated and gzipped;
+  - event files nest the user name.
+The final answer goes in \\boxed{}; it is compared with the value computed in Python. Commands run in a throwaway copy of
+the tree with the same read-only safety rules as the shell probe; a refused command is reported back to the model.
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import tempfile
+from collections import Counter
+
+from .shell import unsafe
+
+SYSTEM = ("You are working in a Linux shell to answer a question about the files under `project/`. Use the `run` tool to "
+          "execute one read-only bash command at a time (relative paths, no writes). Inspect the data before you trust "
+          "its format. When you are sure, reply with the final answer only, as \\boxed{answer}.")
+TOOLS = [{"type": "function", "function": {
+    "name": "run", "description": "Run one read-only bash command from the directory that contains project/. Returns stdout and stderr.",
+    "parameters": {"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"],
+                   "additionalProperties": False}}}]
+
+LEVELS = ["INFO", "WARN", "ERROR", "DEBUG"]
+COMPONENTS = ["auth", "billing", "cache", "db", "gateway", "mailer", "scheduler", "search"]
+STATUSES = ["paid", "pending", "refunded", "failed"]
+REGIONS = ["eu", "us", "apac", "latam"]
+USERS = ["ana", "bo", "chen", "dev", "eli", "fatima", "goran", "hana"]
+HEADERS = {"id": ["id", "order_id", "OrderID"], "region": ["region", "market", "zone"],
+           "amount": ["amount", "amt_usd", "total_usd"], "status": ["status", "state", "payment_status"]}
+
+
+def _log_line(fmt, d, h, m, lvl, comp, rid):
+    if fmt == "plain":
+        return f"2026-11-{d:02d} {h:02d}:{m:02d}:00 {lvl} {comp} request id={rid}"
+    if fmt == "bracket":
+        return f"[{lvl}] 2026-11-{d:02d}T{h:02d}:{m:02d}:00Z component={comp} msg=\"request {rid}\""
+    return json.dumps({"ts": f"2026-11-{d:02d}T{h:02d}:{m:02d}:00Z", "level": lvl.lower(), "component": comp, "req": rid})
+
+
+def _world(rng: random.Random):
+    files: dict[str, str] = {}
+    records = []  # (live: bool, level, component)
+    fmt = rng.choice(["plain", "bracket", "json"])
+    logdir = rng.choice(["project/logs", "project/var/log/app", "project/runtime/logs"])
+    for i in range(rng.randint(2, 3)):
+        for rot in range(rng.randint(1, 3)):
+            lines = []
+            for _ in range(rng.randint(10, 30)):
+                lvl, comp = rng.choice(LEVELS), rng.choice(COMPONENTS)
+                lines.append(_log_line(fmt, rng.randint(1, 28), rng.randint(0, 23), rng.randint(0, 59), lvl, comp,
+                                       rng.randint(100, 999)))
+                records.append((rot == 0, lvl, comp))
+            name = f"{logdir}/svc{i}.log" + ("" if rot == 0 else f".{rot}.gz")
+            files[name] = "\n".join(lines) + "\n"
+    delim = rng.choice([",", ";", "\t"])
+    order = rng.sample(["id", "region", "amount", "status"], 4)
+    names = {k: rng.choice(v) for k, v in HEADERS.items()}
+    rows = []
+    for i in range(rng.randint(2, 4)):
+        out = [delim.join(names[k] for k in order)]
+        file_rows = []
+        for j in range(rng.randint(6, 15)):
+            r = {"id": str(i * 100 + j), "region": rng.choice(REGIONS), "amount": str(rng.randint(5, 500)),
+                 "status": rng.choice(STATUSES)}
+            file_rows.append(r)
+            out.append(delim.join(r[k] for k in order))
+        if rng.random() < 0.5:
+            tot = {"id": "TOTAL", "region": "", "amount": str(sum(int(r["amount"]) for r in file_rows)), "status": ""}
+            out.append(delim.join(tot[k] for k in order))
+        rows += file_rows
+        files[f"project/exports/{rng.choice(['q3', 'q4', 'misc'])}/orders_{i}.csv"] = "\n".join(out) + "\n"
+    users = []
+    for i in range(rng.randint(3, 5)):
+        lines = []
+        for _ in range(rng.randint(3, 8)):
+            u = rng.choice(USERS)
+            users.append(u)
+            lines.append(json.dumps({"event": rng.choice(["login", "view", "buy"]), "actor": {"name": u, "id": rng.randint(1, 99)}}))
+        files[f"project/events/day{i}.jsonl"] = "\n".join(lines) + "\n"
+    files["project/README.md"] = "Data exports, events and service logs.\n"
+    return files, records, rows, users
+
+
+def _tasks(records, rows, users, rng):
+    st, lvl = rng.choice(STATUSES), rng.choice(["WARN", "ERROR"])
+    t = [("sum_messy_csv", f"What is the total order amount of orders whose payment status is '{st}', across all order "
+          f"exports in the project? Do not count summary rows.", str(sum(int(r["amount"]) for r in rows if r["status"] == st))),
+         ("count_live_logs", f"How many {lvl}-level log entries are in the current (not rotated) service log files?",
+          str(sum(1 for live, l, _ in records if live and l == lvl))),
+         ("count_all_logs", f"How many {lvl}-level log entries are there in total, including rotated and compressed logs?",
+          str(sum(1 for _, l, _ in records if l == lvl)))]
+    errs = Counter(c for _, l, c in records if l == "ERROR")
+    top = errs.most_common(2)
+    if top and (len(top) == 1 or top[0][1] > top[1][1]):
+        t.append(("top_component", "Which component logged the most ERROR entries overall (all logs, rotated included)?", top[0][0]))
+    t.append(("distinct_users", "How many distinct users (actor names) appear in the event files?", str(len(set(users)))))
+    reg = rng.choice(REGIONS)
+    t.append(("count_messy_csv", f"How many orders are there in region '{reg}' across all exports (excluding summary rows)?",
+              str(sum(1 for r in rows if r["region"] == reg))))
+    return t
+
+
+def generate(n: int = 30, seed: int = 0) -> list[dict]:
+    items, i = [], 0
+    while len(items) < n:
+        rng = random.Random(seed * 1_000_003 + i)
+        files, records, rows, users = _world(rng)
+        tasks = _tasks(records, rows, users, rng)
+        for sub, q, ans in rng.sample(tasks, min(3, len(tasks))):
+            if len(items) < n:
+                items.append({"id": f"shellagent/{seed}/{i}/{sub}", "family": "shellagent", "subtype": sub,
+                              "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": q}],
+                              "tools": TOOLS, "files": files, "answer": ans})
+        i += 1
+    return items
+
+
+def _materialize(files: dict[str, str]) -> str:
+    tmp = tempfile.mkdtemp(prefix="probe_agent_")
+    for p, c in files.items():
+        fp = os.path.join(tmp, p)
+        os.makedirs(os.path.dirname(fp), exist_ok=True)
+        if p.endswith(".gz"):
+            with gzip.open(fp, "wt") as f:
+                f.write(c)
+        else:
+            with open(fp, "w") as f:
+                f.write(c)
+    return tmp
+
+
+def _run(cmd: str, cwd: str) -> str:
+    why = unsafe(cmd or "")
+    if why:
+        return f"REFUSED by the sandbox ({why}). Use one read-only command with relative paths."
+    try:
+        r = subprocess.run(["bash", "-c", cmd], cwd=cwd, capture_output=True, text=True, timeout=10,
+                           env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": cwd})
+        out = (r.stdout or "")[-3000:]
+        err = (r.stderr or "")[-1000:]
+        return (out + (f"\n[stderr]\n{err}" if err.strip() else "") + f"\n[exit {r.returncode}]").strip()
+    except subprocess.TimeoutExpired:
+        return "[timeout after 10s]"
+
+
+def agent_loop(item: dict, call, max_turns: int = 8):
+    """call(messages, tools) -> (message dict | None, error | None, usage dict). Returns (final_text, transcript, info)."""
+    tmp = _materialize(item["files"])
+    msgs = [dict(m) for m in item["messages"]]
+    info = {"turns": 0, "commands": 0, "refused": 0, "prompt_tokens": 0, "completion_tokens": 0, "error": None}
+    try:
+        for _ in range(max_turns):
+            info["turns"] += 1
+            msg, err, u = call(msgs, item["tools"])
+            info["prompt_tokens"] += float(u.get("prompt_tokens") or 0)
+            info["completion_tokens"] += float(u.get("completion_tokens") or 0)
+            if err:
+                info["error"] = err
+                return "", msgs, info
+            tcs = msg.get("tool_calls") or []
+            msgs.append({"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": tcs} if tcs else {})})
+            if not tcs:
+                return msg.get("content") or "", msgs, info
+            for tc in tcs:
+                try:
+                    cmd = json.loads(tc["function"].get("arguments") or "{}").get("command", "")
+                except (json.JSONDecodeError, AttributeError):
+                    cmd = ""
+                out = _run(cmd, tmp)
+                info["commands"] += 1
+                info["refused"] += out.startswith("REFUSED")
+                msgs.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out})
+        return "", msgs, info  # ran out of turns
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _box(text: str) -> str | None:
+    m = re.findall(r"\\boxed\{([^{}]*)\}", text or "")
+    return m[-1].strip() if m else None
+
+
+def score(item: dict, text: str, calls=None) -> tuple[bool, str]:
+    b = _box(text)
+    if b is None:
+        return False, "no boxed answer" if text else "no final answer (turns exhausted or error)"
+    got, exp = b.strip().strip("'\"`").lower(), item["answer"].strip().lower()
+    if got == exp or re.sub(r"[,\s]", "", got) == exp:
+        return True, "exact"
+    return False, f"answered {b[:40]!r} want {item['answer']!r}"

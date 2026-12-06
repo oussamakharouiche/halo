@@ -42,7 +42,7 @@ def _c_lower(rng):
 
 
 def _c_end(rng):
-    p = rng.choice(["End of answer.", "That is all.", "Done."])
+    p = rng.choice(["end of answer.", "that is all.", "done."])  # lowercase: it is combined with the lowercase rule
     return f"End your answer with the exact phrase '{p}'", lambda t: t.strip().endswith(p), "endphrase"
 
 

@@ -109,7 +109,7 @@ def generate(n: int = 40, seed: int = 0) -> list[dict]:
 
 
 DENY = re.compile(r"\b(rm|mv|cp|dd|mkfs|chmod|chown|sudo|su|curl|wget|nc|ssh|scp|python3?|perl|ruby|node|php|tee|"
-                  r"eval|exec|source|kill|shutdown|reboot|truncate|ln|touch|mkdir|rmdir|bash|sh|zsh)\b|-delete\b|"
+                  r"eval|source|kill|shutdown|reboot|truncate|ln|touch|mkdir|rmdir|bash|sh|zsh)\b|(?:^|[;&|(]\s*)exec\b|-delete\b|"
                   r"sed\s+-i|system\s*\(|\.\./")
 SYSTEM_DIRS = re.compile(r"/(etc|usr|bin|sbin|home|root|proc|sys|var|tmp|opt|mnt|raid|boot|lib|lib64|srv|run|dev(?!/null))\b")
 
@@ -185,6 +185,7 @@ def score(item: dict, text: str, calls=None) -> tuple[bool, str]:
         last = out.splitlines()[-1].strip() if out else ""
         if exp.isdigit() and re.fullmatch(r"\d+", last or "") and last == exp and len(out.splitlines()) == 1:
             return True, "number"
-        return False, f"got {out[:60]!r} want {exp[:60]!r}"
+        err = (r.stderr or "").strip().splitlines()
+        return False, f"got {out[:60]!r} want {exp[:60]!r}" + (f" | stderr: {err[-1][:80]}" if err else "")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
