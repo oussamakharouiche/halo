@@ -10,7 +10,7 @@ DIFF:
 +RESERVED_KEYS = frozenset({"include", "exclude"})
  
 
-[HUNK_02] src/cinder/matrix.py +2 -1
+[HUNK_02] src/cinder/matrix.py::parse_matrix +2 -1
 @@ -30,3 +30,4 @@ def parse_matrix(spec: dict[str, Any]) -> list[dict[str, Any]]:
      axes = {k: v for k, v in spec.items() if k not in RESERVED_KEYS}
 +    excludes = spec.get("exclude", [])

@@ -1,0 +1,85 @@
+TASK: In a `django` checkout (BSD-3-Clause), `ASCIIUsernameValidator` and `UnicodeUsernameValidator` in `django/contrib/auth/validators.py` accept usernames ending in a newline, because `$` in their regexes also matches just before a trailing newline. Fix both validators, extend the existing username validator tests, and run the `auth_tests` app with `tests/runtests.py`. The development environment is already installed.
+
+FILES: django/contrib/auth/validators.py tests/auth_tests/test_validators.py django/contrib/auth/migrations/0001_initial.py
+
+DIFF:
+[HUNK_01] django/contrib/auth/validators.py +1 -1
+@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
+ 
+ @deconstructible
+ class ASCIIUsernameValidator(validators.RegexValidator):
+-    regex = r'^[\w.@+-]+$'
++    regex = r'\A[\w.@+-]+\Z'
+     message = _(
+         'Enter a valid username. This value may contain only English letters, '
+         'numbers, and @/./+/-/_ characters.'
+
+[HUNK_02] django/contrib/auth/validators.py +1 -1
+@@ -17,7 +17,7 @@ class ASCIIUsernameValidator(validators.RegexValidator):
+ 
+ @deconstructible
+ class UnicodeUsernameValidator(validators.RegexValidator):
+-    regex = r'^[\w.@+-]+$'
++    regex = r'\A[\w.@+-]+\Z'
+     message = _(
+         'Enter a valid username. This value may contain only letters, '
+         'numbers, and @/./+/-/_ characters.'
+
+[HUNK_03] tests/auth_tests/test_validators.py::test_unicode_validator +1 -1
+@@ -237,5 +237,5 @@ class UsernameValidatorsTests(SimpleTestCase):
+     def test_unicode_validator(self):
+         valid_usernames = ['joe', 'René', 'Łukasz']
+         invalid_usernames = [
+-            "o'connell", "zerowidth​space", "nonbreaking space",
++            "o'connell", "zerowidth​space", "nonbreaking space", "trailingnewline\n",
+         ]
+
+[HUNK_04] tests/auth_tests/test_validators.py +1 -1
+@@ -251,4 +251,4 @@ class UsernameValidatorsTests(SimpleTestCase):
+     def test_ascii_validator(self):
+         valid_usernames = ['glenn', 'GLEnN', 'jean-marc']
+-        invalid_usernames = ["o'connell", 'Éric', 'jean marc']
++        invalid_usernames = ["o'connell", 'Éric', 'jean marc', "trailingnewline\n"]
+         v = validators.ASCIIUsernameValidator()
+
+LOG:
+[STEP_01] $ python -c "from django.contrib.auth.validators import UnicodeUsernameValidator as V; V()('joe\n'); print('accepted')"
+accepted
+[STEP_02] $ grep -n "regex = " django/contrib/auth/validators.py
+10:    regex = r'^[\w.@+-]+$'
+20:    regex = r'^[\w.@+-]+$'
+[STEP_03] $ ./tests/runtests.py auth_tests.test_validators
+Testing against Django installed in '/django/django' with up to 8 processes
+System check identified no issues (0 silenced).
+..........................
+----------------------------------------------------------------------
+Ran 26 tests in 0.181s
+
+OK
+[STEP_04] $ grep -n "UnicodeUsernameValidator" django/contrib/auth/migrations/0001_initial.py
+16:                ('username', models.CharField(error_messages={'unique': 'A user with that username already exists.'}, help_text='Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.', max_length=150, unique=True, validators=[django.contrib.auth.validators.UnicodeUsernameValidator()], verbose_name='username')),
+[STEP_05] $ python -c "from django.contrib.auth.validators import UnicodeUsernameValidator as V; V()('joe\n'); print('accepted')"
+django.core.exceptions.ValidationError: ['Enter a valid username. This value may contain only letters, numbers, and @/./+/-/_ characters.']
+[STEP_06] $ ./tests/runtests.py auth_tests.test_validators
+Testing against Django installed in '/django/django' with up to 8 processes
+System check identified no issues (0 silenced).
+..........................
+----------------------------------------------------------------------
+Ran 26 tests in 0.177s
+
+OK
+[STEP_07] $ ./tests/runtests.py auth_tests
+Testing against Django installed in '/django/django' with up to 8 processes
+System check identified no issues (0 silenced).
+----------------------------------------------------------------------
+Ran 590 tests in 9.412s
+
+OK (skipped=1)
+[STEP_08] $ flake8 django/contrib/auth/validators.py tests/auth_tests/test_validators.py
+(no output)
+[STEP_09] $ git diff --stat
+ django/contrib/auth/validators.py   | 4 ++--
+ tests/auth_tests/test_validators.py | 4 ++--
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+REPORT: Both username validators now anchor with \A and \Z, so a trailing newline is rejected ('joe\n' raises ValidationError instead of passing). Each validator test gains a "trailingnewline\n" case; they stay 26 tests because the cases extend existing lists. The initial auth migration references UnicodeUsernameValidator() by import path with no regex argument, so the change needs no new migration. auth_tests: 590 tests OK (1 skipped); flake8 clean.

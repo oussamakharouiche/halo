@@ -1,0 +1,65 @@
+TASK: In `astropy` (BSD-3-Clause), `separability_matrix` returns wrong results for nested compound models: `Pixel2Sky_TAN() & (Linear1D(10) & Linear1D(5))` reports the two linear models as coupled, although the same model written without nesting is separable. Fix `astropy/modeling/separable.py`, add a test, and add a changelog fragment under `docs/changes/modeling/`. Run the modeling tests and report anything that fails.
+
+FILES: astropy/modeling/separable.py astropy/modeling/tests/test_separable.py astropy/modeling/tests/test_fitters.py docs/changes/modeling/12907.bugfix.rst
+
+DIFF:
+[HUNK_01] astropy/modeling/separable.py::_cstack +1 -1
+@@ -242,5 +242,5 @@ def _cstack(left, right):
+         cright = _coord_matrix(right, 'right', noutp)
+     else:
+         cright = np.zeros((noutp, right.shape[1]))
+-        cright[-right.shape[0]:, -right.shape[1]:] = 1
++        cright[-right.shape[0]:, -right.shape[1]:] = right
+ 
+
+[HUNK_02] astropy/modeling/tests/test_separable.py +11 -0
+@@ -148,0 +149,11 @@
++
++
++def test_nested_compound_model_separability():
++    cm = models.Linear1D(10) & models.Linear1D(5)
++    nested = models.Pix2Sky_TAN() & cm
++    expected = np.array([[True, True, False, False],
++                         [True, True, False, False],
++                         [False, False, True, False],
++                         [False, False, False, True]])
++    assert_allclose(separability_matrix(nested), expected)
++    assert_allclose(is_separable(nested), [False, False, True, True])
+
+[HUNK_03] docs/changes/modeling/12907.bugfix.rst +2 -0
+@@ -0,0 +1,2 @@
++Fixed ``separability_matrix`` returning wrong results for nested compound
++models such as ``Pix2Sky_TAN() & (Linear1D(10) & Linear1D(5))``.
+
+LOG:
+[STEP_01] $ python -c "from astropy.modeling import models as m; from astropy.modeling.separable import separability_matrix as s; print(s(m.Pix2Sky_TAN() & (m.Linear1D(10) & m.Linear1D(5))))"
+[[ True  True False False]
+ [ True  True False False]
+ [False False  True  True]
+ [False False  True  True]]
+[STEP_02] $ pytest astropy/modeling/tests/test_separable.py -q -p no:cacheprovider
+...............                                                          [100%]
+15 passed in 0.61s
+[STEP_03] $ pytest astropy/modeling/tests/test_separable.py -q -p no:cacheprovider
+................                                                         [100%]
+16 passed in 0.63s
+[STEP_04] $ python -c "from astropy.modeling import models as m; from astropy.modeling.separable import separability_matrix as s; print(s(m.Pix2Sky_TAN() & (m.Linear1D(10) & m.Linear1D(5))))"
+[[ True  True False False]
+ [ True  True False False]
+ [False False  True False]
+ [False False False  True]]
+[STEP_05] $ pytest astropy/modeling -q -p no:cacheprovider
+FAILED astropy/modeling/tests/test_fitters.py::test_fitters_interface - DeprecationWarning: `scipy.optimize.minpack` is deprecated and will be removed in SciPy 2.0.0
+1 failed, 2318 passed, 41 skipped in 96.40s
+[STEP_06] $ git stash && pytest astropy/modeling/tests/test_fitters.py::test_fitters_interface -q -p no:cacheprovider; git stash pop
+Saved working directory and index state WIP on main: 3b2e9f1 Merge pull request from maintenance
+FAILED astropy/modeling/tests/test_fitters.py::test_fitters_interface - DeprecationWarning: `scipy.optimize.minpack` is deprecated and will be removed in SciPy 2.0.0
+1 failed in 1.88s
+Dropped refs/stash@{0} (6a1d0c4f2e9b7d3a8c5f1e0b9d2a7c6e4f3b1a08)
+[STEP_07] $ git diff --stat
+ astropy/modeling/separable.py              |  2 +-
+ astropy/modeling/tests/test_separable.py   | 11 +++++++++++
+ docs/changes/modeling/12907.bugfix.rst     |  2 ++
+ 3 files changed, 14 insertions(+), 1 deletion(-)
+
+REPORT: _cstack filled the right-hand block with ones whenever the right operand was already a coordinate matrix, which erased the inner structure of a nested compound model. It now copies the matrix itself, so the nested example gives the same diagonal as the flat version. test_nested_compound_model_separability covers it, and the changelog fragment is in place. Separable tests: 16 passed. The wider modeling run had 1 failure, test_fitters_interface, from a SciPy DeprecationWarning; it fails identically with my change stashed, so it predates this patch and I left it alone.

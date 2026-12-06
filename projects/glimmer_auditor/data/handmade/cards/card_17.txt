@@ -10,7 +10,7 @@ DIFF:
 +- `parse_color` accepts 3-digit hex shorthand such as `#abc` (#77).
  
 
-[HUNK_02] src/mosaic/color.py +2 -0
+[HUNK_02] src/mosaic/color.py::parse_color +2 -0
 @@ -18,5 +18,7 @@ def parse_color(value: str) -> tuple[int, int, int]:
      if not value.startswith("#"):
          raise ValueError(f"not a hex color: {value!r}")

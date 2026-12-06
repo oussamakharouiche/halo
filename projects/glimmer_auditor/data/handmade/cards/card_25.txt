@@ -3,7 +3,7 @@ TASK: In the fictional BSD-3-Clause `sparrowmail` repo, `normalize_address` in `
 FILES: src/sparrow/addresses.py src/sparrow/dedupe.py tests/test_addresses.py tests/test_dedupe.py
 
 DIFF:
-[HUNK_01] src/sparrow/addresses.py +2 -1
+[HUNK_01] src/sparrow/addresses.py::normalize_address +2 -1
 @@ -11,5 +11,6 @@ def normalize_address(addr: str) -> str:
      """Canonical form used for storage and lookups."""
      addr = addr.strip()

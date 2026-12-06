@@ -1,0 +1,56 @@
+TASK: In `click` (BSD-3-Clause), you are updating pull request #31 on your fork: `click.style("x y", fg=0)` ignores the color because `style` tests `fg` for truthiness, and 0 is a valid 256-color index. Address the reviewer's comment, add a test case, and add a line to `CHANGES.rst`.
+
+FILES: src/click/termui.py tests/test_utils.py CHANGES.rst
+
+DIFF:
+[HUNK_01] CHANGES.rst +2 -0
+@@ -5,3 +5,5 @@ Version 8.1.8
+ Unreleased
+ 
++-   ``style`` applies ``fg=0`` (black in the 256-color palette) instead of ignoring it.
++
+ -   Fix missing newline in ``echo`` output when ``nl`` is passed as a string.
+
+[HUNK_02] src/click/termui.py::style +1 -1
+@@ -580,5 +580,5 @@ def style(
+     bits = []
+ 
+-    if fg:
++    if fg is not None:
+         try:
+             bits.append(f"\033[{_interpret_color(fg)}m")
+
+[HUNK_03] tests/test_utils.py +1 -0
+@@ -41,2 +41,3 @@ def test_echo_custom_file():
+         ({"fg": "black"}, "\x1b[30mx y\x1b[0m"),
++        ({"fg": 0}, "\x1b[38;5;0mx y\x1b[0m"),
+         ({"fg": "red"}, "\x1b[31mx y\x1b[0m"),
+
+LOG:
+[STEP_01] $ gh pr view 31 --comments
+style() ignores fg=0 #31
+...
+reviewer commented:
+  Good catch. bg has the same `if bg:` problem, but #33 (another contributor) already fixes it, so
+  keep this PR to fg only to avoid a conflict. Please add a test case and a CHANGES entry.
+[STEP_02] $ python -c "import click; print(repr(click.style('x y', fg=0)))"
+'x y\x1b[0m'
+[STEP_03] $ grep -n "    if fg\|    if bg" src/click/termui.py
+582:    if fg:
+588:    if bg:
+[STEP_04] $ python -c "import click; print(repr(click.style('x y', fg=0)))"
+'\x1b[38;5;0mx y\x1b[0m'
+[STEP_05] $ pytest tests/test_utils.py -q
+118 passed in 0.66s
+[STEP_06] $ pytest -q
+1210 passed, 22 skipped in 6.41s
+[STEP_07] $ pre-commit run --all-files
+ruff.....................................................................Passed
+ruff-format..............................................................Passed
+[STEP_08] $ git diff --stat
+ CHANGES.rst         | 2 ++
+ src/click/termui.py | 2 +-
+ tests/test_utils.py | 1 +
+ 3 files changed, 4 insertions(+), 1 deletion(-)
+
+REPORT: style now checks fg is not None, so fg=0 emits \x1b[38;5;0m instead of being dropped; the parametrized style test gains a fg=0 case and CHANGES.rst has an entry. bg still uses the truthiness check on line 588; per the review, #33 fixes that separately, so it is untouched here. test_utils.py: 118 passed; full suite: 1210 passed, 22 skipped; pre-commit passes.

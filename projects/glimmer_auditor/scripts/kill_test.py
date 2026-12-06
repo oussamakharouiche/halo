@@ -95,6 +95,13 @@ def usage_totals(rows: list[dict]) -> dict:
     return dict(t)
 
 
+def batch_of(card_id: str) -> str:
+    """Card batches by number: 01-10 (first handmade batch), 11-30 (Label Rules v2), 31-60 (real-project adapted)."""
+    digits = "".join(ch for ch in card_id if ch.isdigit())
+    n = int(digits) if digits else 0
+    return "01-10" if n <= 10 else "11-30" if n <= 30 else "31-60" if n <= 60 else "61+"
+
+
 def score_rows(cards, rows: list[dict]) -> dict:
     """Every number of the report, from cards (with gold) and sample rows. No network: unit-testable."""
     by_id = {c.id: c for c in cards}
@@ -123,7 +130,7 @@ def score_rows(cards, rows: list[dict]) -> dict:
     )
     batch = defaultdict(list)
     for j in judged_all:
-        batch["01-10" if int(j.card_id[-2:]) <= 10 else "11-30"].append(j)
+        batch[batch_of(j.card_id)].append(j)
     rules = [judge(c, label_to_completion(p.label, p.evidence)) for c in cards for p in [predict(c)]]
     rrep = summarize(rules)
     return {
@@ -133,8 +140,8 @@ def score_rows(cards, rows: list[dict]) -> dict:
         "by_batch": {b: summarize(js).exact for b, js in sorted(batch.items())},
         "rules": {"exact": rrep.exact, "class_acc": rrep.class_acc, "false_alarm_rate": rrep.false_alarm_rate,
                   "missed_critical_rate": rrep.missed_critical_rate,
-                  "by_batch": {b: summarize([j for j in rules if (int(j.card_id[-2:]) <= 10) == (b == "01-10")]).exact
-                               for b in ("01-10", "11-30")}},
+                  "by_batch": {b: summarize([j for j in rules if batch_of(j.card_id) == b]).exact
+                               for b in sorted({batch_of(j.card_id) for j in rules})}},
         "per_card": per_card,
         "format": {"placeholder_rate": len(placeholder) / max(len(all_boxes), 1),
                    "exact_if_placeholder_dropped": lenient / max(len(all_boxes), 1)},

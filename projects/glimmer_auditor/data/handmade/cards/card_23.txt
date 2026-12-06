@@ -3,7 +3,7 @@ TASK: In the fictional Apache-2.0 `heronplot` repo, a series added with `style="
 FILES: src/heron/figure.py src/heron/quick.py src/heron/compare.py tests/test_figure.py tests/test_compare.py
 
 DIFF:
-[HUNK_01] src/heron/figure.py +4 -3
+[HUNK_01] src/heron/figure.py::_line_kwargs +4 -3
 @@ -20,4 +20,5 @@ DEFAULT_WIDTH = 1.5
  def _line_kwargs(style: str, color: str | None) -> dict[str, str]:
 -    if style == "dashed":
@@ -23,7 +23,7 @@ DIFF:
          self._lines.append(line)
          return line
 
-[HUNK_03] tests/test_figure.py +6 -0
+[HUNK_03] tests/test_figure.py::test_dashed_series_keeps_color +6 -0
 @@ -33,0 +34,6 @@
 +
 +

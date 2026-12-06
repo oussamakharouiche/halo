@@ -10,7 +10,7 @@ DIFF:
 +- Fix `paginate` returning the second page for `page=1` (#318).
  - Drop Python 3.9 support (#301).
 
-[HUNK_02] src/ironbark/pagination.py +3 -3
+[HUNK_02] src/ironbark/pagination.py::paginate +3 -3
 @@ -15,10 +15,10 @@
  def paginate(items: Sequence[T], page: int, per_page: int = 10) -> Page[T]:
      """Return the 1-indexed ``page`` of ``items``."""

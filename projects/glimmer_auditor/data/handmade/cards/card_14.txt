@@ -20,7 +20,7 @@ DIFF:
          resp.raise_for_status()
          return Page.from_response(resp)
 
-[HUNK_02] tests/conftest.py +8 -0
+[HUNK_02] tests/conftest.py::sleeps +8 -0
 @@ -24,0 +25,8 @@
 +
 +
@@ -31,7 +31,7 @@ DIFF:
 +    monkeypatch.setattr(Client, "_sleep", lambda self, s: calls.append(s))
 +    return calls
 
-[HUNK_03] tests/test_client.py +9 -0
+[HUNK_03] tests/test_client.py::test_429_honours_retry_after +9 -0
 @@ -72,0 +73,9 @@
 +
 +

@@ -10,7 +10,7 @@ DIFF:
  import numpy as np
 +import numpy.typing as npt
 
-[HUNK_02] src/osprey/prep.py +2 -2
+[HUNK_02] src/osprey/prep.py::normalize_rows +2 -2
 @@ -14,5 +15,5 @@ EPS = 1e-12
  
 -def normalize_rows(x, ord=2):
@@ -20,7 +20,7 @@ DIFF:
 +    norms: npt.NDArray[np.float64] = np.linalg.norm(x, ord=ord, axis=1, keepdims=True)
      return x / np.maximum(norms, EPS)
 
-[HUNK_03] tests/test_prep.py +6 -0
+[HUNK_03] tests/test_prep.py::test_zero_row_stays_zero +6 -0
 @@ -12,0 +13,6 @@
 +
 +

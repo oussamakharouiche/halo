@@ -20,7 +20,7 @@ DIFF:
 +from tundra._env import env_bool
 +from tundra.loader import load
 
-[HUNK_03] src/tundra/cli.py +1 -1
+[HUNK_03] src/tundra/cli.py::main +1 -1
 @@ -21,3 +22,3 @@ def main(argv: list[str] | None = None) -> int:
      args = parser.parse_args(argv)
 -    verbose = _coerce_env_bool(os.environ.get("TUNDRA_VERBOSE"))

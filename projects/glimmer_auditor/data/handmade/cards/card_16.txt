@@ -3,7 +3,7 @@ TASK: In the fictional BSD-3-Clause `basaltdb` repo, `escape_identifier` in `src
 FILES: src/basalt/sql.py tests/test_sql.py
 
 DIFF:
-[HUNK_01] src/basalt/sql.py +2 -2
+[HUNK_01] src/basalt/sql.py::escape_identifier +2 -2
 @@ -9,3 +9,3 @@ _IDENT_OK = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]*$")
  def escape_identifier(name: str) -> str:
 -    """Quote ``name`` for use as a SQL identifier."""
@@ -18,7 +18,7 @@ DIFF:
  
  
 
-[HUNK_03] tests/test_sql.py +5 -0
+[HUNK_03] tests/test_sql.py::test_escape_identifier_doubles_quotes +5 -0
 @@ -15,0 +17,5 @@
 +
 +

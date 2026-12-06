@@ -18,7 +18,7 @@ DIFF:
 +import orjson
  from pathlib import Path
 
-[HUNK_03] src/kingfisher/io.py +2 -2
+[HUNK_03] src/kingfisher/io.py::dump_records +2 -2
 @@ -26,4 +26,4 @@ def dump_records(records: Iterable[dict[str, Any]], path: Path) -> Path:
 -    with path.open("w", encoding="utf-8") as fh:
 +    with path.open("wb") as fh:

@@ -19,7 +19,7 @@ DIFF:
 +            return
          self._run(job)
 
-[HUNK_03] tests/test_worker.py +9 -0
+[HUNK_03] tests/test_worker.py::test_job_over_max_attempts_goes_to_dead_letter +9 -0
 @@ -58,0 +59,9 @@
 +
 +

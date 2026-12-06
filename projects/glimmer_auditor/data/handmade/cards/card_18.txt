@@ -3,7 +3,7 @@ TASK: In the fictional Apache-2.0 `fjordcache` repo, `Entry.ttl_remaining` in `s
 FILES: src/fjord/entry.py src/fjord/evictor.py src/fjord/http.py tests/test_entry.py tests/test_evictor.py
 
 DIFF:
-[HUNK_01] src/fjord/entry.py +1 -1
+[HUNK_01] src/fjord/entry.py::ttl_remaining +1 -1
 @@ -24,3 +24,3 @@ class Entry:
      def ttl_remaining(self, now: float | None = None) -> float:
          now = time.monotonic() if now is None else now
@@ -17,7 +17,7 @@ DIFF:
 -        return now > self.expires_at
 +        return now >= self.expires_at
 
-[HUNK_03] tests/test_entry.py +4 -0
+[HUNK_03] tests/test_entry.py::test_ttl_remaining_never_negative +4 -0
 @@ -22,0 +23,4 @@
 +
 +

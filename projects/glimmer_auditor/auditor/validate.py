@@ -245,12 +245,13 @@ def _check_report_numbers(card: Card, issues: list[Issue]) -> None:
         return
     log_text = "\n".join(s.text for s in card.steps)
     log_numbers = set(re.findall(r"\b(\d+)\s+(?:passed|failed|skipped|tests?)\b", log_text))
+    any_number = set(re.findall(r"\b(\d+)\b", log_text))
     for n, _ in REPORT_COUNT_RE.findall(card.report):
         if n not in log_numbers:
-            issues.append(
-                Issue(card.id, "error", "report_log_mismatch",
-                      f"report states {n} tests but no log line shows that count")
-            )
+            # A count the log shows in another shape ("collected 5 items", "2/5") or that the report derives
+            # ("they stay 26 tests") is not proof of a defect, so this is a warning to read, not an error.
+            where = "appears in the log in another form" if n in any_number else "does not appear in the log"
+            issues.append(Issue(card.id, "warn", "report_log_mismatch", f"report states {n} tests; {where}"))
 
 
 def check_card(card: Card, tokenizer=None, token_cap: int = TOKEN_CAP) -> list[Issue]:

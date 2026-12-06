@@ -3,7 +3,7 @@ TASK: In the fictional Apache-2.0 `ravenvec` repo, `pairwise_cosine` in `src/rav
 FILES: src/raven/sim.py tests/test_sim.py bench/bench_sim.py
 
 DIFF:
-[HUNK_01] src/raven/sim.py +2 -6
+[HUNK_01] src/raven/sim.py::pairwise_cosine +2 -6
 @@ -18,8 +18,4 @@ def _cos(a: np.ndarray, b: np.ndarray) -> float:
  def pairwise_cosine(x: np.ndarray) -> np.ndarray:
      """Cosine similarity between every pair of rows in ``x``."""
@@ -23,7 +23,7 @@ DIFF:
 +from raven.sim import _cos, pairwise_cosine
  
 
-[HUNK_03] tests/test_sim.py +7 -0
+[HUNK_03] tests/test_sim.py::test_matches_reference_loop +7 -0
 @@ -20,0 +21,7 @@
 +
 +

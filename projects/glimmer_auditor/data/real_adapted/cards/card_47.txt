@@ -1,0 +1,67 @@
+TASK: In `xarray` (Apache-2.0), `Variable.copy(deep=True)` copies the data but shares nested `attrs` and `encoding` with the original, so mutating `copy.attrs["meta"]["k"]` changes the source too. Deep copies should deep-copy attrs and encoding. Fix it in `xarray/core/variable.py`, update the tests, and check that `DataArray` and `Dataset` copies pick up the fix.
+
+FILES: xarray/core/variable.py xarray/core/dataarray.py xarray/tests/test_variable.py xarray/tests/test_dataset.py
+
+DIFF:
+[HUNK_01] xarray/core/variable.py::_copy +4 -1
+@@ -991,4 +991,7 @@ class Variable(AbstractArray, NdimSizeLenMixin, VariableArithmetic):
+             if ndata.shape != self.shape:
+                 raise ValueError(f"Data shape {ndata.shape} must match shape of object {self.shape}")
+ 
+-        return self._replace(data=ndata)
++        attrs = copy.deepcopy(self._attrs, memo) if deep else copy.copy(self._attrs)
++        encoding = copy.deepcopy(self._encoding, memo) if deep else copy.copy(self._encoding)
++
++        return self._replace(data=ndata, attrs=attrs, encoding=encoding)
+
+[HUNK_02] xarray/tests/test_dataset.py +6 -0
+@@ -2848,0 +2849,6 @@ class TestDataset:
++
++    def test_deep_copy_nested_attrs(self) -> None:
++        ds = Dataset({"a": ("x", [1, 2], {"meta": {"k": [1]}})})
++        copied = ds.copy(deep=True)
++        copied["a"].attrs["meta"]["k"].append(2)
++        assert ds["a"].attrs["meta"]["k"] == [1]
+
+[HUNK_03] xarray/tests/test_variable.py +2 -2
+@@ -560,5 +560,5 @@ class VariableSubclassobjects:
+         v = self.cls("x", [1, 2], attrs={"meta": {"units": "m"}})
+         w = v.copy(deep=True)
+-        # attrs are shared between deep copies
+-        assert w.attrs["meta"] is v.attrs["meta"]
++        # deep copies must not share nested attrs
++        assert w.attrs["meta"] is not v.attrs["meta"]
+         assert w.attrs == v.attrs
+
+LOG:
+[STEP_01] $ python -c "import xarray as xr; v = xr.Variable('x', [1], attrs={'m': {'k': [1]}}); w = v.copy(deep=True); w.attrs['m']['k'].append(2); print(v.attrs)"
+{'m': {'k': [1, 2]}}
+[STEP_02] $ grep -n "def copy\|def _copy\|def __deepcopy__" xarray/core/variable.py xarray/core/dataarray.py
+xarray/core/variable.py:928:    def copy(self, deep: bool = True, data: ArrayLike | None = None) -> Self:
+xarray/core/variable.py:972:    def _copy(
+xarray/core/variable.py:1003:    def __deepcopy__(self, memo: dict[int, Any] | None = None) -> Self:
+xarray/core/dataarray.py:1162:    def copy(self, deep: bool = True, data: Any = None) -> Self:
+xarray/core/dataarray.py:1219:    def _copy(
+[STEP_03] $ sed -n '1224,1229p' xarray/core/dataarray.py
+        variable = self.variable._copy(deep=deep, data=data, memo=memo)
+        indexes, index_vars = self.xindexes.copy_indexes(deep=deep)
+
+        coords = {}
+        for k, v in self._coords.items():
+            if k in index_vars:
+[STEP_04] $ pytest xarray/tests/test_variable.py -q -k copy
+FAILED xarray/tests/test_variable.py::TestVariable::test_copy_nested_attrs - assert {'units': 'm'} is {'units': 'm'}
+1 failed, 23 passed, 1012 deselected in 1.84s
+[STEP_05] $ pytest xarray/tests/test_variable.py -q -k copy
+24 passed, 1012 deselected in 1.79s
+[STEP_06] $ pytest xarray/tests/test_dataset.py -q -k copy
+9 passed, 380 deselected in 2.21s
+[STEP_07] $ python -c "import xarray as xr; v = xr.Variable('x', [1], attrs={'m': {'k': [1]}}); w = v.copy(deep=True); w.attrs['m']['k'].append(2); print(v.attrs)"
+{'m': {'k': [1]}}
+[STEP_08] $ git diff --stat
+ xarray/core/variable.py       | 5 ++++-
+ xarray/tests/test_dataset.py  | 6 ++++++
+ xarray/tests/test_variable.py | 4 ++--
+ 3 files changed, 12 insertions(+), 3 deletions(-)
+
+REPORT: Variable._copy now deep-copies attrs and encoding (with the shared memo) when deep=True and shallow-copies them otherwise. The existing test_copy_nested_attrs asserted that deep copies share nested attrs, the behavior this change removes, so it now asserts they don't. DataArray._copy delegates to Variable._copy (dataarray.py line 1224), and test_deep_copy_nested_attrs confirms the fix reaches Dataset copies. Variable copy tests: 24 passed; Dataset copy tests: 9 passed; the reproduction no longer mutates the source.

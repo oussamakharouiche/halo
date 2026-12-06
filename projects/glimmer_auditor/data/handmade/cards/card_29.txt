@@ -11,7 +11,7 @@ DIFF:
 +        """Single column, no panels: what an empty layout file means."""
 +        return cls(columns=1, panels=[])
 
-[HUNK_02] src/cobalt/layout.py +2 -0
+[HUNK_02] src/cobalt/layout.py::load_layout +2 -0
 @@ -40,3 +45,5 @@ def load_layout(path: Path) -> Layout:
      data = yaml.safe_load(path.read_text())
 +    if data is None:
@@ -19,7 +19,7 @@ DIFF:
      columns = int(data.get("columns", 1))
      panels = [Panel.from_dict(p) for p in data.get("panels", [])]
 
-[HUNK_03] tests/test_layout.py +6 -0
+[HUNK_03] tests/test_layout.py::test_empty_file_gives_default_layout +6 -0
 @@ -30,0 +31,6 @@
 +
 +

@@ -1,0 +1,62 @@
+TASK: In `sympy` (BSD-3-Clause), the deprecation period for calling `Matrix.dot` without `hermitian=` has ended. Remove the deprecation warning so the default behaves as `hermitian=False`, delete the test that checks the warning, and add a test for the default. Leave `doc/src/explanation/active-deprecations.md` alone: the release manager moves expired entries.
+
+FILES: sympy/matrices/matrices.py sympy/matrices/tests/test_matrices.py doc/src/explanation/active-deprecations.md
+
+DIFF:
+[HUNK_01] sympy/matrices/matrices.py::dot +1 -6
+@@ -2410,9 +2410,4 @@ def dot(self, b, hermitian=None, conjugate_convention=None):
+         if not isinstance(b, MatrixBase):
+             b = self._new(b)
+-        if hermitian is None:
+-            sympy_deprecation_warning(
+-                "dot() without hermitian= is deprecated; pass hermitian=False.",
+-                deprecated_since_version="1.6",
+-                active_deprecations_target="deprecated-matrix-dot-hermitian",
+-            )
++        hermitian = bool(hermitian)
+         if conjugate_convention is not None and not hermitian:
+
+[HUNK_02] sympy/matrices/tests/test_matrices.py +0 -6
+@@ -2950,9 +2950,3 @@ def test_dot():
+     assert Matrix([1, I]).dot(Matrix([1, I]), hermitian=True) == 2
+ 
+-
+-def test_dot_without_hermitian_warns():
+-    with warns_deprecated_sympy():
+-        Matrix([1, 2]).dot(Matrix([3, 4]))
+-
+-
+ def test_dual():
+
+[HUNK_03] sympy/matrices/tests/test_matrices.py +5 -0
+@@ -2990,0 +2985,5 @@
++
++
++def test_dot_default_is_not_hermitian():
++    v = Matrix([1, I])
++    assert v.dot(v) == 0
+
+LOG:
+[STEP_01] $ git grep -n "deprecated-matrix-dot-hermitian"
+doc/src/explanation/active-deprecations.md:1183:(deprecated-matrix-dot-hermitian)=
+sympy/matrices/matrices.py:2417:                active_deprecations_target="deprecated-matrix-dot-hermitian",
+[STEP_02] $ bin/test sympy/matrices/tests/test_matrices.py -k dot
+sympy/matrices/tests/test_matrices.py[4] ....                                 [OK]
+
+================== tests finished: 4 passed, in 0.88 seconds ===================
+[STEP_03] $ bin/test sympy/matrices/tests/test_matrices.py -k dot
+sympy/matrices/tests/test_matrices.py[4] ....                                 [OK]
+
+================== tests finished: 4 passed, in 0.86 seconds ===================
+[STEP_04] $ python -W error -c "from sympy import Matrix; print(Matrix([1, 2]).dot(Matrix([3, 4])))"
+11
+[STEP_05] $ bin/test sympy/matrices
+================ tests finished: 1203 passed, 4 skipped, 18 expected to fail, in 412.07 seconds ================
+[STEP_06] $ flake8 sympy/matrices/matrices.py sympy/matrices/tests/test_matrices.py
+(no output)
+[STEP_07] $ git diff --stat
+ sympy/matrices/matrices.py            |  7 +------
+ sympy/matrices/tests/test_matrices.py | 11 +++++------
+ 2 files changed, 6 insertions(+), 12 deletions(-)
+
+REPORT: Matrix.dot no longer warns when hermitian is omitted; None is treated as False. test_dot_without_hermitian_warns is deleted because the warning it checked no longer exists, and test_dot_default_is_not_hermitian pins the default (Matrix([1, I]).dot itself is 0 without conjugation). The dot tests stay at 4 (one removed, one added); calling dot with warnings as errors prints 11; sympy/matrices: 1203 passed, 4 skipped, 18 expected to fail. As instructed, active-deprecations.md still has the entry for the release manager.

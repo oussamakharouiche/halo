@@ -18,7 +18,7 @@ DIFF:
 -        return (datetime.utcnow() - self.created).total_seconds()
 +        return (datetime.now(timezone.utc) - self.created).total_seconds()
 
-[HUNK_03] src/wrenchlog/events.py +1 -1
+[HUNK_03] src/wrenchlog/events.py::make_event +1 -1
 @@ -31,5 +31,5 @@ class Event:
  def make_event(name: str, **fields: object) -> Event:
      return Event(
@@ -27,7 +27,7 @@ DIFF:
 +        created=datetime.now(timezone.utc),
          fields=dict(fields),
 
-[HUNK_04] tests/test_events.py +4 -0
+[HUNK_04] tests/test_events.py::test_created_is_utc_aware +4 -0
 @@ -18,0 +19,4 @@
 +
 +

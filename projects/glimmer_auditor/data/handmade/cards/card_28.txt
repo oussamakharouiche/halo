@@ -18,7 +18,7 @@ DIFF:
  from collections.abc import Callable, Iterable, Iterator
  from typing import Any, TypeVar
 
-[HUNK_03] src/pike/merge.py +1 -12
+[HUNK_03] src/pike/merge.py::merge_sorted +1 -12
 @@ -20,13 +21,2 @@ def merge_sorted(*streams: Iterable[T], key: Callable[[T], Any] | None = None, unique: bool = False) -> Iterator[T]:
      """Merge already-sorted streams; with ``unique``, items with equal keys are yielded once."""
 -    # Repeatedly take the smallest head; O(n * k).

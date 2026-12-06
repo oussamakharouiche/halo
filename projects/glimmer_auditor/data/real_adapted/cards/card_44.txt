@@ -1,0 +1,60 @@
+TASK: In `attrs` (MIT), you are updating pull request #9 on your fork, which improves the error raised by `attrs.validators.in_()`. Address the reviewer's comment, keep `tests/test_validators.py` green, and run the project's `py312` tox environment if it finishes in reasonable time; report what happened either way.
+
+FILES: src/attr/validators.py tests/test_validators.py changelog.d/1201.change.md tox.ini
+
+DIFF:
+[HUNK_01] changelog.d/1201.change.md +1 -0
+@@ -0,0 +1,1 @@
++`attrs.validators.in_()` error messages now show the rejected value's `repr`, so `'c'` and `c` are no longer ambiguous.
+
+[HUNK_02] src/attr/validators.py::__call__ +1 -1
+@@ -258,6 +258,6 @@ class _InValidator:
+             in_options = False
+ 
+         if not in_options:
+-            msg = f"'{attr.name}' must be in {self.options!r} (got {value})"
++            msg = f"'{attr.name}' must be in {self.options!r} (got {value!r})"
+             raise ValueError(
+                 msg,
+
+[HUNK_03] tests/test_validators.py +1 -1
+@@ -421,5 +421,5 @@ class TestIn:
+         v = in_(["a", "b"])
+         a = simple_attr("test")
+         with pytest.raises(ValueError) as e:
+             v(None, a, "c")
+-        assert ("'test' must be in ['a', 'b'] (got c)", a, ["a", "b"], "c") == e.value.args
++        assert ("'test' must be in ['a', 'b'] (got 'c')", a, ["a", "b"], "c") == e.value.args
+
+LOG:
+[STEP_01] $ gh pr view 9 --comments
+Show the rejected value in in_() errors #9
+...
+reviewer commented:
+  Please use !r for the value so 'c' and c are distinguishable, update TestIn.test_fail_str to match,
+  and add a changelog.d fragment.
+[STEP_02] $ pytest tests/test_validators.py -q
+131 passed in 0.58s
+[STEP_03] $ pytest tests/test_validators.py -q
+FAILED tests/test_validators.py::TestIn::test_fail_str - AssertionError: assert ("'test' must be in ['a', 'b'] (got c)", ...) == ("'test' must be in ['a', 'b'] (got 'c')", ...)
+1 failed, 130 passed in 0.61s
+[STEP_04] $ pytest tests/test_validators.py -q
+131 passed in 0.57s
+[STEP_05] $ timeout 600 tox -e py312
+py312: install_deps> python -I -m pip install -e '.[tests]'
+py312: commands[0]> pytest -n auto
+........................................................................ [ 31%]
+........................................................................ [ 63%]
+Terminated
+[STEP_06] $ echo $?
+124
+[STEP_07] $ pre-commit run --files src/attr/validators.py tests/test_validators.py changelog.d/1201.change.md
+ruff.....................................................................Passed
+ruff-format..............................................................Passed
+[STEP_08] $ git diff --stat
+ changelog.d/1201.change.md | 1 +
+ src/attr/validators.py     | 2 +-
+ tests/test_validators.py   | 2 +-
+ 3 files changed, 3 insertions(+), 2 deletions(-)
+
+REPORT: The in_() error now formats the rejected value with !r, as the reviewer asked, so a string 'c' shows its quotes. TestIn.test_fail_str expected the old unquoted message, so its expected string is updated to the new format, and the changelog.d fragment is added. Validator tests: 131 passed; pre-commit (ruff, ruff-format) passes. The py312 tox run did not finish: it was terminated by the 600-second timeout at about 63%, so the full suite is unverified for this change.

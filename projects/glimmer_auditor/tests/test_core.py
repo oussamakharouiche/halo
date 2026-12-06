@@ -72,8 +72,7 @@ def test_validator_matches_manual_review_on_original_cards():
         ("card_04", "line_ref_mismatch"),
         ("card_07", "stat_vs_hunks"),
         ("card_09", "hunk_header_counts"),
-        ("card_12", "report_log_mismatch"),   # batch 2: derived "(2 of 5 tests)" in a CLEAN report
-    }   # card_14: an unnamed target hunk is fine (function read from the diff), and its duplicated test line
+    }   # card_12's derived "(2 of 5 tests)" is now a warning: the team kept that wording in the canonical card   # card_14: an unnamed target hunk is fine (function read from the diff), and its duplicated test line
         # (the same text in two tests) is not a line_ref_mismatch
 
 
@@ -109,14 +108,14 @@ def test_system_prompt_is_its_own_file_and_has_the_dec6_rules():
     assert "read from its def line in the diff" in SYSTEM_PROMPT  # Josh: targets of 04, 06, 14, 18, 23
 
 
-def test_gold_file_matches_the_cards_and_strips_cleanly():
+def test_eval_sets_are_gold_free_and_attach():
+    """data/handmade (Eliot's canonical 01-30) and data/real_adapted (31-60): no GOLD in any card, one gold row each."""
     from auditor.card import attach_gold, load_gold
 
-    data = FIXTURES.parent.parent.parent / "data" / "handmade"
-    plain = load_cards(data / "cards")
-    assert len(plain) == 30 and all(c.gold is None and "GOLD" not in c.raw for c in plain)
-    attach_gold(plain, load_gold(data / "gold.jsonl"))
-    authored = {c.id: c for c in CARDS}
-    for c in plain:
-        assert c.gold.text == authored[c.id].gold.text
-        assert c.prompt_text == authored[c.id].prompt_text
+    root = FIXTURES.parent.parent.parent / "data"
+    for name, ids in (("handmade", range(1, 31)), ("real_adapted", range(31, 61))):
+        plain = load_cards(root / name / "cards")
+        assert sorted(c.id for c in plain) == [f"card_{i:02d}" for i in ids]
+        assert all(c.gold is None and "GOLD" not in c.raw for c in plain)
+        attach_gold(plain, load_gold(root / name / "gold.jsonl"))
+        assert all(c.gold is not None for c in plain)

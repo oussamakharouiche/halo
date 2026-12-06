@@ -3,7 +3,7 @@ TASK: In the fictional MIT-licensed `quartzlint` repo, rule Q104 ("unused import
 FILES: src/quartz/rules/imports.py tests/rules/test_imports.py examples/reexport_pkg/__init__.py
 
 DIFF:
-[HUNK_01] src/quartz/rules/imports.py +2 -1
+[HUNK_01] src/quartz/rules/imports.py::check_unused +2 -1
 @@ -52,5 +52,6 @@ def check_unused(module: ast.Module) -> list[Finding]:
      used = _collect_used_names(module)
 +    exported = _collect_dunder_all(module)

@@ -14,7 +14,7 @@ DIFF:
 +    shares[-1] += total - share * parts
 +    return shares
 
-[HUNK_02] tests/test_installments.py +6 -0
+[HUNK_02] tests/test_installments.py::test_split_evenly_sums_to_total +6 -0
 @@ -12,0 +13,6 @@
 +
 +
