@@ -111,7 +111,7 @@ def generate(n: int = 40, seed: int = 0) -> list[dict]:
 DENY = re.compile(r"\b(rm|mv|cp|dd|mkfs|chmod|chown|sudo|su|curl|wget|nc|ssh|scp|python3?|perl|ruby|node|php|tee|"
                   r"eval|source|kill|shutdown|reboot|truncate|ln|touch|mkdir|rmdir|bash|sh|zsh)\b|(?:^|[;&|(]\s*)exec\b|-delete\b|"
                   r"sed\s+-i|system\s*\(|\.\./")
-SYSTEM_DIRS = re.compile(r"/(etc|usr|bin|sbin|home|root|proc|sys|var|tmp|opt|mnt|raid|boot|lib|lib64|srv|run|dev(?!/null))\b")
+SYSTEM_DIRS = re.compile(r"(?:^|[\s'\"=(:])/(etc|usr|bin|sbin|home|root|proc|sys|var|tmp|opt|mnt|raid|boot|lib|lib64|srv|run|dev(?!/null))\b")  # absolute only: project/var/... is fine
 
 
 def _unquoted(cmd: str) -> str:
@@ -174,7 +174,7 @@ def score(item: dict, text: str, calls=None) -> tuple[bool, str]:
             with open(fp, "w") as f:
                 f.write(c)
         try:
-            r = subprocess.run(["bash", "-c", cmd], cwd=tmp, capture_output=True, text=True, timeout=10,
+            r = subprocess.run(["bash", "-c", cmd], cwd=tmp, capture_output=True, text=True, errors="replace", timeout=10,
                                env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": tmp})
         except subprocess.TimeoutExpired:
             return False, "timeout"

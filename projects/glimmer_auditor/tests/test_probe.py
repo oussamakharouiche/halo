@@ -48,7 +48,7 @@ def test_shellagent_loop_runs_commands_and_scores_final_box():
 
     def call(msgs, tools):
         if not any(m["role"] == "tool" for m in msgs):
-            cmd = "cat project/events/*.jsonl | jq -r .actor.name | sort -u | wc -l"
+            cmd = "grep -oh '\"name\": \"[a-z]*\"' project/events/*.jsonl | sort -u | wc -l"  # no jq: not every box has it
             return {"tool_calls": [{"id": "c1", "type": "function",
                                     "function": {"name": "run", "arguments": json.dumps({"command": cmd})}}]}, None, {}
         out = [m for m in msgs if m["role"] == "tool"][-1]["content"].splitlines()[0].strip()
@@ -88,3 +88,16 @@ def test_sqlagent_read_only_and_reference_answer():
 def test_stream_merges_are_not_refused():
     assert shell.unsafe("ls -la project 2>&1 | head") is None
     assert shell.unsafe("ls project > out") is not None
+
+
+def test_relative_paths_through_var_are_allowed_and_binary_output_does_not_crash():
+    from probe import shellagent as sa
+    assert shell.unsafe("cat project/var/log/app/svc1.log") is None
+    assert shell.unsafe("ls ./project/var/log/app") is None
+    assert shell.unsafe("cat /var/log/syslog") is not None
+    assert shell.unsafe("cat '/etc/passwd'") is not None
+    import tempfile, gzip, os
+    d = tempfile.mkdtemp()
+    with gzip.open(os.path.join(d, "x.gz"), "wt") as f:
+        f.write("hello\n")
+    assert "[exit 0]" in sa._run("cat x.gz", d)

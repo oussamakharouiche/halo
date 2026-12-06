@@ -146,7 +146,7 @@ def _run(cmd: str, cwd: str) -> str:
     if why:
         return f"REFUSED by the sandbox ({why}). Use one read-only command with relative paths."
     try:
-        r = subprocess.run(["bash", "-c", cmd], cwd=cwd, capture_output=True, text=True, timeout=10,
+        r = subprocess.run(["bash", "-c", cmd], cwd=cwd, capture_output=True, text=True, errors="replace", timeout=10,
                            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": cwd})
         out = (r.stdout or "")[-3000:]
         err = (r.stderr or "")[-1000:]
