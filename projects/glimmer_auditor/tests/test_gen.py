@@ -66,3 +66,17 @@ def test_splits_are_by_scenario_and_hold_out_templates(tmp_path):
 def test_extract_json_handles_fences_and_braces_in_strings():
     assert extract_json('```json\n{"a": "}"}\n```') == {"a": "}"}
     assert extract_json('note {"b": {"c": 1}} end') == {"b": {"c": 1}}
+
+
+def test_load_dotenv_ignores_inline_comments(tmp_path, monkeypatch):
+    from auditor.gen.llm import load_dotenv
+
+    for k in ("GA_A", "GA_B", "GA_C", "GA_D"):
+        monkeypatch.delenv(k, raising=False)
+    (tmp_path / ".env").write_text('GA_A=abc   # note\nGA_B=          # empty with comment\nGA_C="x # y"\nGA_D=\n')
+    load_dotenv(tmp_path / ".env")
+    import os
+
+    assert os.environ["GA_A"] == "abc"
+    assert "GA_B" not in os.environ and "GA_D" not in os.environ
+    assert os.environ["GA_C"] == "x # y"

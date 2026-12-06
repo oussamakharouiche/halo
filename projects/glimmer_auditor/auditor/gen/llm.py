@@ -37,8 +37,15 @@ def load_dotenv(path: str | os.PathLike | None = None) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")
-        key, value = key.strip().removeprefix("export ").strip(), value.strip().strip("'\"")
-        os.environ.setdefault(key, value)
+        key, value = key.strip().removeprefix("export ").strip(), value.strip()
+        if value[:1] in ("'", '"') and value[:1] in value[1:]:
+            value = value[1 : value.index(value[0], 1)]  # quoted: keep everything inside the quotes
+        else:
+            value = value.split(" #", 1)[0].split("\t#", 1)[0].strip()  # unquoted: drop an inline comment
+            if value.startswith("#"):
+                value = ""
+        if value:
+            os.environ.setdefault(key, value)
 
 
 load_dotenv()
