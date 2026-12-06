@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Weakness scan: run deterministic probe families on Glimmer and open peers, side by side.
+
+    python scripts/weakness_scan.py --targets hf:meta-models/Muse-Glimmer-30B --families shell,toolargs,precise --n 40 --dry-run
+    python scripts/weakness_scan.py --targets hf:meta-models/Muse-Glimmer-30B nebius:Qwen/Qwen3-30B-A3B-Instruct-2507 nebius:google/gemma-3-27b-it --n 40 -k 2
+
+A target is preset:model[@strength]; @low/@high adds Glimmer's "Reasoning strength: <level>" system line.
+Peers are for comparison only: their outputs are never training data.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import time
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+import _common  # noqa: F401
+
+from auditor.gen.llm import PRESETS
+from probe import precise, shell, toolargs
+from probe.client import chat, parse_calls
+
+FAMILIES = {"shell": shell, "toolargs": toolargs, "precise": precise}
+
+
+def parse_target(t: str):
+    preset, _, rest = t.partition(":")
+    model, _, strength = rest.partition("@")
+    return preset, model, strength or None
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--targets", nargs="+", required=True)
+    ap.add_argument("--families", default="shell,toolargs,precise")
+    ap.add_argument("--n", type=int, default=40)
+    ap.add_argument("-k", type=int, default=1)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--temperature", type=float, default=0.7)
+    ap.add_argument("--max-tokens", type=int, default=4096)
+    ap.add_argument("--dry-run", action="store_true", help="4 items per family, one sample")
+    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--out")
+    a = ap.parse_args()
+    fams = [f for f in a.families.split(",") if f]
+    items = []
+    for f in fams:
+        items += FAMILIES[f].generate(4 if a.dry_run else a.n, a.seed)
+    k = 1 if a.dry_run else a.k
+
+    jobs = []
+    for t in a.targets:
+        preset, model, strength = parse_target(t)
+        key = os.environ.get(PRESETS[preset]["key_env"], "")
+        if not key:
+            print(f"skip {t}: set {PRESETS[preset]['key_env']}"); continue
+        for it in items:
+            for s in range(k):
+                jobs.append((t, preset, model, strength, key, it, s))
+
+    def one(job):
+        t, preset, model, strength, key, it, s = job
+        msgs = [dict(m) for m in it["messages"]]
+        if strength:
+            if msgs[0]["role"] == "system":
+                msgs[0]["content"] += f"\nReasoning strength: {strength}"
+            else:
+                msgs.insert(0, {"role": "system", "content": f"Reasoning strength: {strength}"})
+        body = {"model": model, "messages": msgs, "temperature": a.temperature, "max_tokens": a.max_tokens, "seed": 1000 + s}
+        if it.get("tools"):
+            body["tools"], body["tool_choice"] = it["tools"], "auto"
+        r = chat(PRESETS[preset]["base_url"], key, body)
+        if "error" in r:
+            return t, it, s, None, r["error"], {}
+        msg = r["choices"][0]["message"]
+        return t, it, s, msg, None, r.get("usage") or {}
+
+    res = defaultdict(lambda: defaultdict(list))   # target -> family -> [(ok, subtype)]
+    sub = defaultdict(lambda: defaultdict(list))   # (target, family) -> subtype -> [ok]
+    usage = defaultdict(lambda: defaultdict(float))
+    rows = []
+    with ThreadPoolExecutor(max_workers=a.workers) as ex:
+        futs = [ex.submit(one, j) for j in jobs]
+        for n, f in enumerate(as_completed(futs), 1):
+            t, it, s, msg, err, u = f.result()
+            for kk in ("prompt_tokens", "completion_tokens"):
+                usage[t][kk] += float(u.get(kk) or 0)
+            if err:
+                ok, detail, text, calls = False, f"ERROR {err[:100]}", "", []
+            else:
+                text, calls = msg.get("content") or "", parse_calls(msg)
+                ok, detail = FAMILIES[it["family"]].score(it, text, calls)
+            res[t][it["family"]].append(ok)
+            sub[(t, it["family"])][it["subtype"]].append(ok)
+            rows.append({"target": t, "id": it["id"], "sample": s, "ok": ok, "detail": detail, "text": text[:3000],
+                         "calls": calls})
+            print(f"[{n}/{len(jobs)}] {t.split(':')[1][-28:]} {it['id']} #{s}: {'ok' if ok else 'X'} {'' if ok else detail[:90]}")
+
+    targets = list(res)
+    L = ["# Weakness scan", "", f"families {fams}; {len(items) // max(len(fams), 1)} items each; k={k}; seed {a.seed}", "",
+         "| Family | " + " | ".join(t.split(":", 1)[1] for t in targets) + " |", "|---|" + "---|" * len(targets)]
+    for f in fams:
+        L.append(f"| {f} | " + " | ".join(f"{sum(res[t][f]) / max(len(res[t][f]), 1):.1%}" for t in targets) + " |")
+    L.append("| output tokens | " + " | ".join(f"{int(usage[t]['completion_tokens']):,}" for t in targets) + " |")
+    for f in fams:
+        subs = sorted({s for t in targets for s in sub[(t, f)]})
+        L += ["", f"**{f}** by subtype", "", "| Subtype | " + " | ".join(t.split(":", 1)[1][-30:] for t in targets) + " |",
+              "|---|" + "---|" * len(targets)]
+        for s in subs:
+            L.append(f"| {s} | " + " | ".join(
+                (lambda v: f"{sum(v)}/{len(v)}" if v else "-")(sub[(t, f)].get(s, [])) for t in targets) + " |")
+    report = "\n".join(L) + "\n"
+    print("\n" + report)
+    out = Path(a.out or f"runs/scan_{time.strftime('%m%d-%H%M')}{'_dry' if a.dry_run else ''}")
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "report.md").write_text(report)
+    with (out / "samples.jsonl").open("w") as fh:
+        for r in rows:
+            fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+    print(f"results in {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
