@@ -28,3 +28,24 @@ def test_score_rows_counts_exact_no_box_and_false_alarms():
     assert abs(rep["false_alarm_rate"] - 1 / 3) < 1e-9 and n_clean == 7   # sample 2 flags every CLEAN card
     assert s["rules"]["by_batch"] == {"01-10": 1.0, "11-30": 0.45}
     assert by["card_01"].id in s["per_card"]
+
+
+
+def test_placeholder_format_diagnostic():
+    c = next(x for x in CARDS if x.gold.cls != "CLEAN")
+    rows = [
+        {"id": c.id, "sample": 0, "content": f"\\boxed{{CLASS:{c.gold.text}}}"},   # copied the placeholder
+        {"id": c.id, "sample": 1, "content": f"\\boxed{{{c.gold.text}}}"},         # right
+    ]
+    s = score_rows([c], rows)
+    assert s["samples"]["exact"] == 0.5                       # Halo-exact does not forgive the prefix
+    assert s["format"]["placeholder_rate"] == 0.5
+    assert s["format"]["exact_if_placeholder_dropped"] == 1.0
+
+
+def test_prompt_versions_load():
+    from auditor.prompting import RUBRIC_VERSION, build_messages
+    assert RUBRIC_VERSION == "v2.2"
+    old = build_messages("TASK: t", "v2.1")[0]["content"]
+    new = build_messages("TASK: t")[0]["content"]
+    assert "\\boxed{CLASS:target}" in old and "Never write the word CLASS" in new

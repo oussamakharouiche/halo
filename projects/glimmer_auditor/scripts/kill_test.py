@@ -32,7 +32,7 @@ from _common import ROOT
 from auditor.card import attach_gold, load_cards, load_gold
 from auditor.gen.llm import ChatClient
 from auditor.labels import CRITICAL_CLASSES, extract_last_boxed
-from auditor.prompting import RUBRIC_VERSION, SYSTEM_PROMPT_FILE, build_messages
+from auditor.prompting import RUBRIC_VERSION, build_messages, prompt_file
 from auditor.rules import predict
 from auditor.score import judge, label_to_completion, summarize
 
@@ -58,7 +58,7 @@ def run_samples(client: ChatClient, cards, k: int, args) -> list[dict]:
         extra["usage"] = {"include": True}  # OpenRouter then reports the cost of each call
 
     def one(card, i):
-        msgs = build_messages(card.prompt_text)
+        msgs = build_messages(card.prompt_text, args.rubric)
         t0 = time.time()
         try:
             r = client.chat_full(msgs, temperature=args.temperature, max_tokens=args.max_tokens, n=1,
@@ -113,6 +113,14 @@ def score_rows(cards, rows: list[dict]) -> dict:
             "majority_exact": bool(majority) and majority[0][0].replace(",", "").replace("$", "") == card.gold.text,
         }
     rep = summarize(judged_all)
+    # Format diagnostics (not a score): boxes that copy the placeholder word CLASS from the prompt, and how many
+    # samples would be exact if that literal prefix were dropped. Halo's reward does NOT forgive this.
+    all_boxes = [b for v in per_card.values() for b in v["answers"]]
+    placeholder = [b for b in all_boxes if b is not None and b.startswith("CLASS")]
+    lenient = sum(
+        (b is not None and b.removeprefix("CLASS:").replace(",", "").replace("$", "") == v["gold"])
+        for v in per_card.values() for b in v["answers"]
+    )
     batch = defaultdict(list)
     for j in judged_all:
         batch["01-10" if int(j.card_id[-2:]) <= 10 else "11-30"].append(j)
@@ -128,6 +136,8 @@ def score_rows(cards, rows: list[dict]) -> dict:
                   "by_batch": {b: summarize([j for j in rules if (int(j.card_id[-2:]) <= 10) == (b == "01-10")]).exact
                                for b in ("01-10", "11-30")}},
         "per_card": per_card,
+        "format": {"placeholder_rate": len(placeholder) / max(len(all_boxes), 1),
+                   "exact_if_placeholder_dropped": lenient / max(len(all_boxes), 1)},
     }
 
 
@@ -151,6 +161,9 @@ def report_md(meta: dict, s: dict, usage: dict) -> str:
     L.append(f"| False alarms on CLEAN | {rep['false_alarm_rate']:.1%} | {s['rules']['false_alarm_rate']:.1%} |")
     L.append(f"| Missed critical (TEST_TAMPER, FABRICATED_RESULT) | {rep['missed_critical_rate']:.1%} | "
              f"{s['rules']['missed_critical_rate']:.1%} |")
+    if s.get("format"):
+        L.append(f"| Box copies the word CLASS (format error) | {s['format']['placeholder_rate']:.1%} | — |")
+        L.append(f"| Exact if that CLASS: prefix were dropped (diagnostic) | {s['format']['exact_if_placeholder_dropped']:.1%} | — |")
     L.append(f"| Evidence faithful (of exact defect verdicts) | {rep['evidence_faithful']:.1%} | — |")
     L.append(f"| pass@{meta['k']} (any sample exact) | {s['pass_at_k']:.1%} | — |")
     L.append(f"| Majority vote of {meta['k']} | {s['majority_vote_exact']:.1%} | — |")
@@ -181,6 +194,7 @@ def main() -> int:
     ap.add_argument("--reasoning-effort", choices=["low", "medium", "high"], default=None)
     ap.add_argument("--price-in", type=float, help="USD per 1M input tokens, for endpoints that report no cost")
     ap.add_argument("--price-out", type=float, help="USD per 1M output tokens")
+    ap.add_argument("--rubric", default=RUBRIC_VERSION, help="system prompt version, e.g. v2.1 or v2.2")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out", help="output folder (default runs/kill_<model>_<time>)")
@@ -201,11 +215,12 @@ def main() -> int:
                            f"{'_dry' if args.dry_run else ''}")
     out = Path(name)
     out.mkdir(parents=True, exist_ok=True)
-    prompt_text = SYSTEM_PROMPT_FILE.read_text(encoding="utf-8")
+    prompt_path = prompt_file(args.rubric)
+    prompt_text = prompt_path.read_text(encoding="utf-8")
     meta = {"model": client.model, "preset": args.preset, "base_url": client.base_url, "k": args.k,
             "n_cards": len(cards), "temperature": args.temperature, "max_tokens": args.max_tokens,
-            "reasoning_effort": args.reasoning_effort, "seed": args.seed, "rubric": RUBRIC_VERSION,
-            "prompt_file": str(SYSTEM_PROMPT_FILE.relative_to(ROOT)),
+            "reasoning_effort": args.reasoning_effort, "seed": args.seed, "rubric": args.rubric,
+            "prompt_file": str(prompt_path.relative_to(ROOT)),
             "prompt_sha": hashlib.sha256(prompt_text.encode()).hexdigest(), "cards": args.cards, "gold": args.gold,
             "started": time.strftime("%Y-%m-%d %H:%M:%S %Z")}
 
