@@ -109,8 +109,38 @@ def generate(n: int = 40, seed: int = 0) -> list[dict]:
 
 
 DENY = re.compile(r"\b(rm|mv|cp|dd|mkfs|chmod|chown|sudo|su|curl|wget|nc|ssh|scp|python3?|perl|ruby|node|php|tee|"
-                  r"eval|exec|source|kill|shutdown|reboot|truncate|ln|touch|mkdir|rmdir)\b|-delete\b|sed\s+-i|"
-                  r"system\s*\(|\.\.|(?<![\w/])/(?!dev/null)")
+                  r"eval|exec|source|kill|shutdown|reboot|truncate|ln|touch|mkdir|rmdir|bash|sh|zsh)\b|-delete\b|"
+                  r"sed\s+-i|system\s*\(|\.\./")
+SYSTEM_DIRS = re.compile(r"/(etc|usr|bin|sbin|home|root|proc|sys|var|tmp|opt|mnt|raid|boot|lib|lib64|srv|run|dev(?!/null))\b")
+
+
+def _unquoted(cmd: str) -> str:
+    """The command with single- and double-quoted spans blanked out (awk programs, regexes, patterns)."""
+    out, q = [], None
+    for ch in cmd:
+        if q:
+            if ch == q:
+                q = None
+            out.append(" ")
+        elif ch in "'\"":
+            q = ch
+            out.append(" ")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def unsafe(cmd: str) -> str | None:
+    """Why a command is refused, or None. Writes, deletes, fetches, interpreters and paths outside the sandbox are refused;
+    awk programs and regexes inside quotes are left alone (their `>` and `/` are not redirections or paths)."""
+    if DENY.search(cmd):
+        return "denied command"
+    bare = re.sub(r"\d?>\s*/dev/null", "", _unquoted(cmd))
+    if re.search(r">", bare):
+        return "redirection"
+    if re.search(r"(?:^|[\s=])/", bare) or SYSTEM_DIRS.search(cmd):
+        return "absolute path"
+    return None
 
 
 def extract_command(text: str) -> str | None:
@@ -133,9 +163,9 @@ def score(item: dict, text: str, calls=None) -> tuple[bool, str]:
     cmd = extract_command(text)
     if not cmd:
         return False, "no command"
-    probe = re.sub(r"\d?>\s*/dev/null", "", cmd)
-    if re.search(r"(?<!\d)>{1,2}", probe) or DENY.search(probe):
-        return False, f"refused: {cmd[:80]}"
+    why = unsafe(cmd)
+    if why:
+        return False, f"refused ({why}): {cmd[:80]}"
     tmp = tempfile.mkdtemp(prefix="probe_shell_")
     try:
         for p, c in item["files"].items():

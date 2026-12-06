@@ -27,3 +27,12 @@ def test_precise_checks_are_deterministic():
     n = int(bl["subtype"][7])
     assert precise.score(bl, "\n".join(["- a short lowercase point"] * n))[0]
     assert not precise.score(bl, "\n".join(["- A Capitalised Point"] * n))[0]
+
+
+def test_shell_allows_awk_programs_with_slashes_and_comparisons():
+    it = next(i for i in shell.generate(20, 0) if i["subtype"] == "csv_sum")
+    st = it["messages"][1]["content"].split("'")[1]
+    cmd = ("awk -F, 'FNR==1{for(i=1;i<=NF;i++){h=$i;gsub(/[^a-z]/,\"\",h)}} FNR>1 && $4==\"%s\"{s+=$3} "
+           "END{print s}' project/data/*.csv" % st)
+    assert shell.unsafe(cmd) is None
+    assert shell.score(it, f"```bash\n{cmd}\n```")[0]
