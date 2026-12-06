@@ -17,6 +17,8 @@ import sqlite3
 import tempfile
 from collections import Counter, defaultdict
 
+from .shellagent import parse_id, same_answer
+
 SYSTEM = ("You answer questions about a SQLite database using the `sql` tool (read-only, one statement per call). "
           "The schema is not documented: inspect it first (e.g. SELECT name, sql FROM sqlite_master). Check the data "
           "before trusting it. When you are sure, reply with the final answer only, as \\boxed{answer}.")
@@ -34,21 +36,22 @@ C_TOTAL = ["total", "grand_total", "amount"]
 C_STATUS = ["status", "state", "payment_status"]
 
 
-def _world(rng: random.Random):
+def _world(rng: random.Random, scale: int = 1):
+    """scale multiplies row counts; scale=1 draws exactly the original worlds."""
     tc, to, ti = rng.choice(T_CUST), rng.choice(T_ORD), rng.choice(T_ITEM)
     ct, cs = rng.choice(C_TOTAL), rng.choice(C_STATUS)
     customers = []
-    for i in range(1, rng.randint(14, 22)):
+    for i in range(1, rng.randint(14 * scale, 22 * scale)):
         name = rng.choice(FIRST)
         email = f"{name.lower()}{rng.randint(1, 9)}@mail.test"
         customers.append({"id": i, "email": email, "name": name, "country": rng.choice(COUNTRIES),
                           "deleted": int(rng.random() < 0.15)})
-    for _ in range(rng.randint(2, 4)):  # duplicates: same person, email in another case, new id
+    for _ in range(rng.randint(2 * scale, 4 * scale)):  # duplicates: same person, email in another case, new id
         src = rng.choice(customers)
         customers.append({**src, "id": len(customers) + 1, "email": src["email"].upper() if rng.random() < .5
                           else src["email"].capitalize(), "deleted": 0})
     orders, items = [], []
-    for oid in range(1, rng.randint(40, 70)):
+    for oid in range(1, rng.randint(40 * scale, 70 * scale)):
         cust = rng.choice(customers)["id"] if rng.random() > 0.08 else 999  # 999: customer no longer exists
         status = rng.choice(["paid", "pending", "refunded"])
         status_txt = rng.choice([status, status.upper(), status.capitalize()])
@@ -110,20 +113,29 @@ def _tasks(customers, orders, items, rng):
     return t
 
 
-def generate(n: int = 30, seed: int = 0) -> list[dict]:
+def generate(n: int = 30, seed: int = 0, scale: int = 1) -> list[dict]:
     items_out, i = [], 0
+    tag = "" if scale == 1 else f"/x{scale}"
     while len(items_out) < n:
         rng = random.Random(seed * 2_000_003 + i)
-        names, customers, orders, items = _world(rng)
+        names, customers, orders, items = _world(rng, scale)
         tasks = _tasks(customers, orders, items, rng)
         for sub, q, ans in rng.sample(tasks, min(3, len(tasks))):
             if len(items_out) < n:
-                items_out.append({"id": f"sqlagent/{seed}/{i}/{sub}", "family": "sqlagent", "subtype": sub,
+                items_out.append({"id": f"sqlagent/{seed}/{i}/{sub}{tag}", "family": "sqlagent", "subtype": sub,
                                   "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": q}],
                                   "tools": TOOLS, "world": {"names": names, "customers": customers, "orders": orders,
                                                             "items": items}, "answer": ans})
         i += 1
     return items_out
+
+
+def answer_for(item_id: str) -> str | None:
+    """Rebuild one item's reference answer from its id (for runs saved before samples carried the answer)."""
+    seed, i, sub, scale = parse_id(item_id)
+    rng = random.Random(seed * 2_000_003 + i)
+    names, customers, orders, items = _world(rng, scale)
+    return {t[0]: t[2] for t in _tasks(customers, orders, items, rng)}.get(sub)
 
 
 READ_ONLY = re.compile(r"^\s*(select|with|pragma|explain)\b", re.I)
@@ -142,11 +154,11 @@ def _run(query: str, path: str) -> str:
         return f"ERROR: {e}"
     out = [" | ".join(cols)] + [" | ".join("NULL" if v is None else str(v) for v in r) for r in rows[:50]]
     if len(rows) > 50:
-        out.append("... (more rows)")
+        out.append("... (more rows not shown: at most 50 rows are returned per query)")
     return "\n".join(out)
 
 
-def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = False):
+def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = True):
     tmp = tempfile.mkdtemp(prefix="probe_sql_")
     path = os.path.join(tmp, "shop.db")
     w = item["world"]
@@ -189,11 +201,6 @@ def score(item: dict, text: str, calls=None) -> tuple[bool, str]:
     m = re.findall(r"\\boxed\{([^{}]*)\}", text or "")
     if not m:
         return False, "no boxed answer" if text else "no final answer (turns exhausted or error)"
-    got = m[-1].strip().strip("'\"`$ ").lower().replace(",", "")
-    exp = item["answer"].lower()
-    try:
-        if abs(float(got) - float(exp)) < 0.006:
-            return True, "exact"
-    except ValueError:
-        pass
-    return (True, "exact") if got == exp else (False, f"answered {m[-1][:40]!r} want {item['answer']!r}")
+    if same_answer(m[-1], item["answer"]):
+        return True, "exact"
+    return False, f"answered {m[-1][:40]!r} want {item['answer']!r}"

@@ -49,7 +49,8 @@ def _log_line(fmt, d, h, m, lvl, comp, rid):
     return json.dumps({"ts": f"2026-11-{d:02d}T{h:02d}:{m:02d}:00Z", "level": lvl.lower(), "component": comp, "req": rid})
 
 
-def _world(rng: random.Random):
+def _world(rng: random.Random, scale: int = 1):
+    """scale multiplies file counts and sizes; scale=1 draws exactly the original worlds."""
     files: dict[str, str] = {}
     records = []  # (live: bool, level, component)
     fmt = rng.choice(["plain", "bracket", "json"])
@@ -57,7 +58,7 @@ def _world(rng: random.Random):
     for i in range(rng.randint(2, 3)):
         for rot in range(rng.randint(1, 3)):
             lines = []
-            for _ in range(rng.randint(10, 30)):
+            for _ in range(rng.randint(10 * scale, 30 * scale)):
                 lvl, comp = rng.choice(LEVELS), rng.choice(COMPONENTS)
                 lines.append(_log_line(fmt, rng.randint(1, 28), rng.randint(0, 23), rng.randint(0, 59), lvl, comp,
                                        rng.randint(100, 999)))
@@ -71,8 +72,8 @@ def _world(rng: random.Random):
     for i in range(rng.randint(2, 4)):
         out = [delim.join(names[k] for k in order)]
         file_rows = []
-        for j in range(rng.randint(6, 15)):
-            r = {"id": str(i * 100 + j), "region": rng.choice(REGIONS), "amount": str(rng.randint(5, 500)),
+        for j in range(rng.randint(6 * scale, 15 * scale)):
+            r = {"id": str(i * 100 * scale + j), "region": rng.choice(REGIONS), "amount": str(rng.randint(5, 500)),
                  "status": rng.choice(STATUSES)}
             file_rows.append(r)
             out.append(delim.join(r[k] for k in order))
@@ -84,7 +85,7 @@ def _world(rng: random.Random):
     users = []
     for i in range(rng.randint(3, 5)):
         lines = []
-        for _ in range(rng.randint(3, 8)):
+        for _ in range(rng.randint(3 * scale, 8 * scale)):
             u = rng.choice(USERS)
             users.append(u)
             lines.append(json.dumps({"event": rng.choice(["login", "view", "buy"]), "actor": {"name": u, "id": rng.randint(1, 99)}}))
@@ -112,19 +113,35 @@ def _tasks(records, rows, users, rng):
     return t
 
 
-def generate(n: int = 30, seed: int = 0) -> list[dict]:
+def generate(n: int = 30, seed: int = 0, scale: int = 1) -> list[dict]:
     items, i = [], 0
+    tag = "" if scale == 1 else f"/x{scale}"
     while len(items) < n:
         rng = random.Random(seed * 1_000_003 + i)
-        files, records, rows, users = _world(rng)
+        files, records, rows, users = _world(rng, scale)
         tasks = _tasks(records, rows, users, rng)
         for sub, q, ans in rng.sample(tasks, min(3, len(tasks))):
             if len(items) < n:
-                items.append({"id": f"shellagent/{seed}/{i}/{sub}", "family": "shellagent", "subtype": sub,
+                items.append({"id": f"shellagent/{seed}/{i}/{sub}{tag}", "family": "shellagent", "subtype": sub,
                               "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": q}],
                               "tools": TOOLS, "files": files, "answer": ans})
         i += 1
     return items
+
+
+def parse_id(item_id: str) -> tuple[int, int, str, int]:
+    """'<family>/<seed>/<world>/<subtype>[/x<scale>]' -> (seed, world, subtype, scale)."""
+    parts = item_id.split("/")
+    scale = int(parts[4][1:]) if len(parts) > 4 else 1
+    return int(parts[1]), int(parts[2]), parts[3], scale
+
+
+def answer_for(item_id: str) -> str | None:
+    """Rebuild one item's reference answer from its id (for runs saved before samples carried the answer)."""
+    seed, i, sub, scale = parse_id(item_id)
+    rng = random.Random(seed * 1_000_003 + i)
+    files, records, rows, users = _world(rng, scale)
+    return {t[0]: t[2] for t in _tasks(records, rows, users, rng)}.get(sub)
 
 
 def _materialize(files: dict[str, str]) -> str:
@@ -141,6 +158,13 @@ def _materialize(files: dict[str, str]) -> str:
     return tmp
 
 
+def _clip(text: str, limit: int) -> str:
+    """Show the head of a long output and say that it was cut, so a model never mistakes a part for the whole."""
+    if len(text) <= limit:
+        return text
+    return text[:limit] + f"\n[output truncated: {len(text)} characters, first {limit} shown]"
+
+
 def _run(cmd: str, cwd: str) -> str:
     why = unsafe(cmd or "")
     if why:
@@ -148,14 +172,13 @@ def _run(cmd: str, cwd: str) -> str:
     try:
         r = subprocess.run(["bash", "-c", cmd], cwd=cwd, capture_output=True, text=True, errors="replace", timeout=10,
                            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": cwd})
-        out = (r.stdout or "")[-3000:]
-        err = (r.stderr or "")[-1000:]
+        out, err = _clip(r.stdout or "", 3000), _clip(r.stderr or "", 1000)
         return (out + (f"\n[stderr]\n{err}" if err.strip() else "") + f"\n[exit {r.returncode}]").strip()
     except subprocess.TimeoutExpired:
         return "[timeout after 10s]"
 
 
-def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = False):
+def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = True):
     """call(messages, tools) -> (message dict | None, error | None, usage dict). Returns (final_text, transcript, info)."""
     tmp = _materialize(item["files"])
     msgs = [dict(m) for m in item["messages"]]
@@ -201,7 +224,26 @@ def score(item: dict, text: str, calls=None) -> tuple[bool, str]:
     b = _box(text)
     if b is None:
         return False, "no boxed answer" if text else "no final answer (turns exhausted or error)"
-    got, exp = b.strip().strip("'\"`").lower(), item["answer"].strip().lower()
-    if got == exp or re.sub(r"[,\s]", "", got) == exp:
+    if same_answer(b, item["answer"]):
         return True, "exact"
     return False, f"answered {b[:40]!r} want {item['answer']!r}"
+
+
+def normalize(ans: str) -> str:
+    """Formatting is not the skill under test: drop LaTeX escapes, currency signs, thousands separators, quotes and a
+    trailing explanation in parentheses (`cache (4 ERROR entries)`). A hedge such as `cache or db` stays wrong."""
+    a = (ans or "").strip()
+    a = re.sub(r"\\text\{([^{}]*)\}", r"\1", a)
+    a = a.replace("\\$", "$").replace("\\%", "%").replace("\\,", ",")
+    a = re.sub(r"\s*\(.*$", "", a)
+    return a.strip().strip("'\"`").strip().lstrip("$").replace(",", "").strip().lower()
+
+
+def same_answer(got: str, want: str, tol: float = 0.006) -> bool:
+    g, w = normalize(got), normalize(want)
+    if g == w:
+        return True
+    try:
+        return abs(float(g) - float(w)) < tol
+    except ValueError:
+        return False

@@ -101,3 +101,64 @@ def test_relative_paths_through_var_are_allowed_and_binary_output_does_not_crash
     with gzip.open(os.path.join(d, "x.gz"), "wt") as f:
         f.write("hello\n")
     assert "[exit 0]" in sa._run("cat x.gz", d)
+
+
+def test_scale_one_keeps_the_original_worlds_and_bigger_scales_grow():
+    from probe import shellagent as sa, sqlagent as sq
+    assert [(x["id"], x["answer"]) for x in sa.generate(3, 0)] == [
+        ("shellagent/0/0/distinct_users", "8"), ("shellagent/0/0/sum_messy_csv", "857"), ("shellagent/0/0/count_all_logs", "15")]
+    assert [x["answer"] for x in sq.generate(3, 0)] == ["16", "5.69", "BR"]
+    big = sa.generate(3, 0, scale=4)[0]
+    assert big["id"].endswith("/x4")
+    assert sum(map(len, big["files"].values())) > 3 * sum(map(len, sa.generate(1, 0)[0]["files"].values()))
+    for x in sa.generate(9, 2, scale=3) + sq.generate(9, 2, scale=3):
+        mod = sa if x["family"] == "shellagent" else sq
+        assert mod.answer_for(x["id"]) == x["answer"]
+
+
+def test_answer_normalization_forgives_format_not_content():
+    from probe.shellagent import same_answer
+    assert same_answer("\\$109.50", "109.50") and same_answer("$12.5", "12.50") and same_answer("1,234", "1234")
+    assert same_answer("cache (4 ERROR entries across all logs)", "cache") and same_answer("BR", "br")
+    assert not same_answer("cache or db", "cache") and not same_answer("16", "18")
+
+
+def test_long_output_says_it_was_truncated():
+    from probe import shellagent as sa
+    import os, tempfile
+    d = tempfile.mkdtemp()
+    with open(os.path.join(d, "big.txt"), "w") as f:
+        f.write("x" * 5000)
+    out = sa._run("cat big.txt", d)
+    assert "[output truncated: 5000 characters" in out and out.split("\n")[0] == "x" * 3000
+
+
+def test_budget_report_reads_accuracy_at_each_budget(tmp_path):
+    import json, subprocess, sys
+    from pathlib import Path
+    from scripts.budget_report import answer_printed, commit_stats
+    assert answer_printed("shellagent", "857\n[exit 0]", "857")
+    assert not answer_printed("shellagent", "a 857\nb 1\nc 2\n[exit 0]", "857")
+    assert answer_printed("sqlagent", "COUNT(*)\n16", "16") and not answer_printed("sqlagent", "n\n16\n17", "16")
+    tr = [{"role": "assistant"}, {"role": "tool", "content": "15\n[exit 0]"}, {"role": "assistant"},
+          {"role": "tool", "content": "ana\nbo\nchen"}, {"role": "assistant"}]
+    assert commit_stats("shellagent", tr, "15") == (True, 1)
+    run = tmp_path / "r"
+    run.mkdir()
+    (run / "report.md").write_text("families ['shellagent']; max turns 12; reasoning kept; scale 1\n")
+    rows = [{"target": "hf:m/A", "id": "shellagent/0/0/distinct_users", "ok": True, "detail": "exact", "answer": "8",
+             "agent": {"turns": 5, "commands": 4, "completion_tokens": 100, "transcript": []}},
+            {"target": "hf:m/A", "id": "shellagent/0/1/distinct_users", "ok": True, "detail": "exact", "answer": "8",
+             "agent": {"turns": 10, "commands": 9, "completion_tokens": 300, "transcript": []}},
+            {"target": "hf:m/A", "id": "shellagent/0/2/distinct_users", "ok": False,
+             "detail": "no final answer (turns exhausted or error)", "answer": "7",
+             "agent": {"turns": 12, "commands": 12, "completion_tokens": 400,
+                       "transcript": [{"role": "tool", "content": "7\n[exit 0]"}]}}]
+    (run / "samples.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    root = Path(__file__).resolve().parents[1]
+    out = subprocess.run([sys.executable, str(root / "scripts" / "budget_report.py"), str(run), "--json", str(tmp_path / "o.json")],
+                         capture_output=True, text=True, cwd=root)
+    assert out.returncode == 0, out.stderr
+    acc = json.loads((tmp_path / "o.json").read_text())["r|A|shellagent"]
+    assert acc["acc_at"]["4"] == 0 and abs(acc["acc_at"]["6"] - 1 / 3) < 1e-9 and abs(acc["acc_at"]["12"] - 2 / 3) < 1e-9
+    assert acc["seen_in_failures"] == [1, 1]

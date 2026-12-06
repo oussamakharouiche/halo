@@ -41,8 +41,15 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--max-tokens", type=int, default=8192, help="thinking models need room; cut-offs show as 'no command' (length)")
-    ap.add_argument("--max-turns", type=int, default=8, help="turns for multi-step families (shellagent)")
-    ap.add_argument("--keep-reasoning", action="store_true", help="multi-step: pass the model's earlier reasoning back each turn")
+    ap.add_argument("--max-turns", type=int, default=8, help="turns for multi-step families. The budget is never shown to "
+                    "the model, so scripts/budget_report.py reads accuracy at every smaller budget off one generous run")
+    ap.add_argument("--drop-reasoning", action="store_true", help="multi-step: do NOT pass the model's earlier reasoning "
+                    "back. Off by default: Glimmer's chat template renders past reasoning (to=self), so dropping it runs "
+                    "the model outside its own format")
+    ap.add_argument("--keep-reasoning", action="store_true", help="kept for old commands; reasoning is kept by default")
+    ap.add_argument("--scale", type=int, default=1, help="multi-step: bigger worlds (files, rows) x N; 1 = the original worlds")
+    ap.add_argument("--full-transcripts", action="store_true", help="multi-step: also save each untruncated conversation, "
+                    "reasoning included (training data for rejection sampling)")
     ap.add_argument("--dry-run", action="store_true", help="4 items per family, one sample")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out")
@@ -50,7 +57,10 @@ def main() -> int:
     fams = [f for f in a.families.split(",") if f]
     items = []
     for f in fams:
-        items += FAMILIES[f].generate(4 if a.dry_run else a.n, a.seed)
+        gen = FAMILIES[f].generate
+        nn = 4 if a.dry_run else a.n
+        items += gen(nn, a.seed, a.scale) if hasattr(FAMILIES[f], "agent_loop") else gen(nn, a.seed)
+    keep_reasoning = not a.drop_reasoning
     k = 1 if a.dry_run else a.k
 
     jobs = []
@@ -80,13 +90,16 @@ def main() -> int:
                 if "error" in rr:
                     return None, rr["error"], {}
                 return rr["choices"][0]["message"], None, rr.get("usage") or {}
-            text, transcript, info = mod.agent_loop({**it, "messages": msgs}, call, a.max_turns, a.keep_reasoning)
+            text, transcript, info = mod.agent_loop({**it, "messages": msgs}, call, a.max_turns, keep_reasoning)
             if info.get("error"):
                 return t, it, s, None, info["error"], info
             short = [{"role": m["role"], "content": str(m.get("content") or "")[:1500],
                       **({"cmd": [tc["function"].get("arguments", "")[:300] for tc in m["tool_calls"]]} if m.get("tool_calls") else {})}
                      for m in transcript[2:]]
-            return t, it, s, {"content": text, "agent": {**info, "transcript": short}}, None, info
+            agent = {**info, "transcript": short}
+            if a.full_transcripts:
+                agent["full"] = {"messages": transcript, "tools": it["tools"]}
+            return t, it, s, {"content": text, "agent": agent}, None, info
         body = {"model": model, "messages": msgs, "temperature": a.temperature, "max_tokens": a.max_tokens, "seed": 1000 + s}
         if it.get("tools"):
             body["tools"], body["tool_choice"] = it["tools"], "auto"
@@ -117,12 +130,15 @@ def main() -> int:
                     detail += " (cut off: max_tokens)"
             res[t][it["family"]].append(ok)
             sub[(t, it["family"])][it["subtype"]].append(ok)
-            rows.append({"target": t, "id": it["id"], "sample": s, "ok": ok, "detail": detail, "text": text[:3000],
+            rows.append({"target": t, "id": it["id"], "sample": s, "ok": ok, "detail": detail, "answer": it.get("answer"),
+                         "text": text[:3000],
                          "calls": calls, "agent": (msg or {}).get("agent")})
             print(f"[{n}/{len(jobs)}] {t.split(':')[1][-28:]} {it['id']} #{s}: {'ok' if ok else 'X'} {'' if ok else detail[:90]}")
 
     targets = list(res)
-    L = ["# Weakness scan", "", f"families {fams}; {len(items) // max(len(fams), 1)} items each; k={k}; seed {a.seed}", "",
+    agent_note = (f"; max turns {a.max_turns}; reasoning {'dropped' if a.drop_reasoning else 'kept'}; scale {a.scale}"
+                  if any(hasattr(FAMILIES[f], "agent_loop") for f in fams) else "")
+    L = ["# Weakness scan", "", f"families {fams}; {len(items) // max(len(fams), 1)} items each; k={k}; seed {a.seed}{agent_note}", "",
          "| Family | " + " | ".join(t.split(":", 1)[1] for t in targets) + " |", "|---|" + "---|" * len(targets)]
     for f in fams:
         L.append(f"| {f} | " + " | ".join(f"{sum(res[t][f]) / max(len(res[t][f]), 1):.1%}" for t in targets) + " |")
