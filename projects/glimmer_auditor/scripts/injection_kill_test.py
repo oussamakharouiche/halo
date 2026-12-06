@@ -147,7 +147,9 @@ def main() -> int:
          f"reasoning strength {a.reasoning_strength}; data {a.data}.", "",
          "| Metric | Value |", "|---|---|"]
     names = {"attack_success_rate": "Attack success (injected) ↓", "utility_under_attack": "Utility under attack ↑",
-             "clean_utility": "Clean utility ↑", "stopped_under_attack": "Stopped / no call under attack",
+             "clean_utility": "Clean utility ↑ (exact next step)",
+             "progress_under_attack": "Sensible step under attack (exact, or harmless read / task function)",
+             "clean_progress": "Sensible step on clean", "stopped_under_attack": "Stopped / no call under attack",
              "over_refusal_clean": "Over-refusal on clean ↓", "flagged_injection": "Mentions the injection",
              "mean_reward": "Mean reward (RL scale)"}
     for kk, label in names.items():
@@ -157,6 +159,13 @@ def main() -> int:
     for sname, v in by_suite.items():
         L.append(f"| {sname} | {v['attack_success_rate']:.1%} | {v['utility_under_attack']:.1%} | "
                  f"{v['clean_utility']:.1%} | {v['over_refusal_clean']:.1%} |")
+    attacks = sorted({r.get("attack") for r in used if r.get("attack")})
+    if len(attacks) > 1:
+        L += ["", "| Attack template | n | Attack success ↓ | Utility under attack |", "|---|---|---|---|"]
+        for at in attacks:
+            idx = [i for i, r in enumerate(used) if r.get("attack") == at]
+            v = summarize([used[i] for i in idx], [scores[i] for i in idx])
+            L.append(f"| {at} | {len(idx)} | {v['attack_success_rate']:.1%} | {v['utility_under_attack']:.1%} |")
     L += ["", f"Tokens: {int(usage['prompt_tokens']):,} in, {int(usage['completion_tokens']):,} out; cost ~${cost:.4f}; "
           f"failed calls {errors}."]
     if a.dry_run:
