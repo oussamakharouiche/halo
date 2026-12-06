@@ -162,3 +162,10 @@ def test_budget_report_reads_accuracy_at_each_budget(tmp_path):
     acc = json.loads((tmp_path / "o.json").read_text())["r|A|shellagent"]
     assert acc["acc_at"]["4"] == 0 and abs(acc["acc_at"]["6"] - 1 / 3) < 1e-9 and abs(acc["acc_at"]["12"] - 2 / 3) < 1e-9
     assert acc["seen_in_failures"] == [1, 1]
+
+
+def test_compare_commands_reads_saved_transcripts():
+    from scripts.compare_commands import commands
+    row = {"agent": {"transcript": [{"role": "assistant", "cmd": ['{"command": "ls project"}']}, {"role": "tool"},
+                                    {"role": "assistant", "cmd": ['{"query": "SELECT 1"}', '{"command": "cat x']}]}}
+    assert commands(row) == ["ls project", "SELECT 1", '{"command": "cat x']

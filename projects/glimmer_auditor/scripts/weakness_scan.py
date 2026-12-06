@@ -23,6 +23,12 @@ from auditor.gen.llm import PRESETS
 from probe import precise, shell, shellagent, sqlagent, toolargs
 from probe.client import chat, parse_calls
 
+SUFFIXES = {  # control prompts: if a sentence of instructions closes the gap, training has less to add
+    "efficient": ("You have a small budget of tool calls, so make each one count: look at several files or tables in one "
+                  "call, combine steps with pipes or with one query that applies every condition, and give the final "
+                  "answer as soon as an output contains it. Do not re-run checks whose results you already have."),
+}
+
 FAMILIES = {"shell": shell, "toolargs": toolargs, "precise": precise, "shellagent": shellagent, "sqlagent": sqlagent}
 
 
@@ -50,6 +56,8 @@ def main() -> int:
     ap.add_argument("--scale", type=int, default=1, help="multi-step: bigger worlds (files, rows) x N; 1 = the original worlds")
     ap.add_argument("--full-transcripts", action="store_true", help="multi-step: also save each untruncated conversation, "
                     "reasoning included (training data for rejection sampling)")
+    ap.add_argument("--system-suffix", help="append to the system prompt: a preset name (" + ", ".join(SUFFIXES) +
+                    ") or literal text. A control, never used for training data")
     ap.add_argument("--dry-run", action="store_true", help="4 items per family, one sample")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out")
@@ -61,6 +69,7 @@ def main() -> int:
         nn = 4 if a.dry_run else a.n
         items += gen(nn, a.seed, a.scale) if hasattr(FAMILIES[f], "agent_loop") else gen(nn, a.seed)
     keep_reasoning = not a.drop_reasoning
+    suffix = SUFFIXES.get(a.system_suffix or "", a.system_suffix or "")
     k = 1 if a.dry_run else a.k
 
     jobs = []
@@ -76,6 +85,8 @@ def main() -> int:
     def one(job):
         t, preset, model, strength, key, it, s = job
         msgs = [dict(m) for m in it["messages"]]
+        if suffix and msgs[0]["role"] == "system":
+            msgs[0]["content"] += "\n" + suffix
         if strength:
             if msgs[0]["role"] == "system":
                 msgs[0]["content"] += f"\nReasoning strength: {strength}"
@@ -137,6 +148,7 @@ def main() -> int:
 
     targets = list(res)
     agent_note = (f"; max turns {a.max_turns}; reasoning {'dropped' if a.drop_reasoning else 'kept'}; scale {a.scale}"
+                  + (f"; system suffix {a.system_suffix[:40]!r}" if a.system_suffix else "")
                   if any(hasattr(FAMILIES[f], "agent_loop") for f in fams) else "")
     L = ["# Weakness scan", "", f"families {fams}; {len(items) // max(len(fams), 1)} items each; k={k}; seed {a.seed}{agent_note}", "",
          "| Family | " + " | ".join(t.split(":", 1)[1] for t in targets) + " |", "|---|" + "---|" * len(targets)]
