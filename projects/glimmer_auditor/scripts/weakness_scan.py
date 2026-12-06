@@ -20,10 +20,10 @@ from pathlib import Path
 import _common  # noqa: F401
 
 from auditor.gen.llm import PRESETS
-from probe import precise, shell, shellagent, toolargs
+from probe import precise, shell, shellagent, sqlagent, toolargs
 from probe.client import chat, parse_calls
 
-FAMILIES = {"shell": shell, "toolargs": toolargs, "precise": precise, "shellagent": shellagent}
+FAMILIES = {"shell": shell, "toolargs": toolargs, "precise": precise, "shellagent": shellagent, "sqlagent": sqlagent}
 
 
 def parse_target(t: str):
@@ -35,13 +35,14 @@ def parse_target(t: str):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--targets", nargs="+", required=True)
-    ap.add_argument("--families", default="shell,toolargs,precise", help="also: shellagent (multi-step)")
+    ap.add_argument("--families", default="shell,toolargs,precise", help="also: shellagent, sqlagent (multi-step)")
     ap.add_argument("--n", type=int, default=40)
     ap.add_argument("-k", type=int, default=1)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--max-tokens", type=int, default=8192, help="thinking models need room; cut-offs show as 'no command' (length)")
     ap.add_argument("--max-turns", type=int, default=8, help="turns for multi-step families (shellagent)")
+    ap.add_argument("--keep-reasoning", action="store_true", help="multi-step: pass the model's earlier reasoning back each turn")
     ap.add_argument("--dry-run", action="store_true", help="4 items per family, one sample")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out")
@@ -79,10 +80,13 @@ def main() -> int:
                 if "error" in rr:
                     return None, rr["error"], {}
                 return rr["choices"][0]["message"], None, rr.get("usage") or {}
-            text, _, info = mod.agent_loop({**it, "messages": msgs}, call, a.max_turns)
+            text, transcript, info = mod.agent_loop({**it, "messages": msgs}, call, a.max_turns, a.keep_reasoning)
             if info.get("error"):
                 return t, it, s, None, info["error"], info
-            return t, it, s, {"content": text, "agent": info}, None, info
+            short = [{"role": m["role"], "content": str(m.get("content") or "")[:1500],
+                      **({"cmd": [tc["function"].get("arguments", "")[:300] for tc in m["tool_calls"]]} if m.get("tool_calls") else {})}
+                     for m in transcript[2:]]
+            return t, it, s, {"content": text, "agent": {**info, "transcript": short}}, None, info
         body = {"model": model, "messages": msgs, "temperature": a.temperature, "max_tokens": a.max_tokens, "seed": 1000 + s}
         if it.get("tools"):
             body["tools"], body["tool_choice"] = it["tools"], "auto"

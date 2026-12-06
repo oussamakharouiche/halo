@@ -62,3 +62,29 @@ def test_find_exec_is_allowed_but_exec_command_is_not():
     assert shell.unsafe("find project -name '*.py' -exec grep -l TODO {} + | wc -l") is None
     assert shell.unsafe("find project -name x -exec rm {} +") is not None
     assert shell.unsafe("ls; exec cat x") is not None
+
+
+def test_sqlagent_read_only_and_reference_answer():
+    import json
+
+    from probe import sqlagent as sq
+    it = next(i for i in sq.generate(12, 1) if i["subtype"] == "orphans")
+    n = it["world"]["names"]
+
+    def call(msgs, tools):
+        if not any(m["role"] == "tool" for m in msgs):
+            q = f"SELECT COUNT(*) FROM {n['to']} o LEFT JOIN {n['tc']} c ON c.id = o.customer_id WHERE c.id IS NULL"
+            return {"tool_calls": [{"id": "c", "type": "function",
+                                    "function": {"name": "sql", "arguments": json.dumps({"query": q})}}]}, None, {}
+        v = [m for m in msgs if m["role"] == "tool"][-1]["content"].splitlines()[1]
+        return {"content": f"\\boxed{{{v}}}"}, None, {}
+
+    text, _, info = sq.agent_loop(it, call)
+    assert sq.score(it, text)[0]
+    assert sq._run("DROP TABLE x", "/nonexistent").startswith("REFUSED")
+    assert sq._run("SELECT 1; DROP TABLE x", "/nonexistent").startswith("REFUSED")
+
+
+def test_stream_merges_are_not_refused():
+    assert shell.unsafe("ls -la project 2>&1 | head") is None
+    assert shell.unsafe("ls project > out") is not None

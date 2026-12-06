@@ -135,7 +135,7 @@ def unsafe(cmd: str) -> str | None:
     awk programs and regexes inside quotes are left alone (their `>` and `/` are not redirections or paths)."""
     if DENY.search(cmd):
         return "denied command"
-    bare = re.sub(r"\d?>\s*/dev/null", "", _unquoted(cmd))
+    bare = re.sub(r"\d?>\s*/dev/null|\d*>&\d+|&>\s*/dev/null", "", _unquoted(cmd))  # 2>&1, >&2: stream merges, not files
     if re.search(r">", bare):
         return "redirection"
     if re.search(r"(?:^|[\s=])/", bare) or SYSTEM_DIRS.search(cmd):

@@ -155,7 +155,7 @@ def _run(cmd: str, cwd: str) -> str:
         return "[timeout after 10s]"
 
 
-def agent_loop(item: dict, call, max_turns: int = 8):
+def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = False):
     """call(messages, tools) -> (message dict | None, error | None, usage dict). Returns (final_text, transcript, info)."""
     tmp = _materialize(item["files"])
     msgs = [dict(m) for m in item["messages"]]
@@ -170,7 +170,12 @@ def agent_loop(item: dict, call, max_turns: int = 8):
                 info["error"] = err
                 return "", msgs, info
             tcs = msg.get("tool_calls") or []
-            msgs.append({"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": tcs} if tcs else {})})
+            am = {"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": tcs} if tcs else {})}
+            if keep_reasoning:  # interleaved thinking: hand the model its own earlier reasoning back
+                for k in ("reasoning_content", "reasoning"):
+                    if msg.get(k):
+                        am[k] = msg[k]
+            msgs.append(am)
             if not tcs:
                 return msg.get("content") or "", msgs, info
             for tc in tcs:
