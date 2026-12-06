@@ -59,6 +59,8 @@ def run_samples(client: ChatClient, cards, k: int, args) -> list[dict]:
 
     def one(card, i):
         msgs = build_messages(card.prompt_text, args.rubric)
+        if args.reasoning_strength:  # Glimmer's own switch: a "Reasoning strength: <level>" line in the system prompt
+            msgs[0] = {**msgs[0], "content": msgs[0]["content"].rstrip() + f"\nReasoning strength: {args.reasoning_strength}"}
         t0 = time.time()
         try:
             r = client.chat_full(msgs, temperature=args.temperature, max_tokens=args.max_tokens, n=1,
@@ -201,6 +203,8 @@ def main() -> int:
     ap.add_argument("--reasoning-effort", choices=["low", "medium", "high"], default=None)
     ap.add_argument("--price-in", type=float, help="USD per 1M input tokens, for endpoints that report no cost")
     ap.add_argument("--price-out", type=float, help="USD per 1M output tokens")
+    ap.add_argument("--reasoning-strength", choices=["low", "medium", "high", "xhigh"], default=None,
+                    help='adds "Reasoning strength: <level>" to the system prompt (Glimmer tech report); default: leave it out')
     ap.add_argument("--rubric", default=RUBRIC_VERSION, help="system prompt version, e.g. v2.1 or v2.2")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--workers", type=int, default=8)
@@ -226,7 +230,7 @@ def main() -> int:
     prompt_text = prompt_path.read_text(encoding="utf-8")
     meta = {"model": client.model, "preset": args.preset, "base_url": client.base_url, "k": args.k,
             "n_cards": len(cards), "temperature": args.temperature, "max_tokens": args.max_tokens,
-            "reasoning_effort": args.reasoning_effort, "seed": args.seed, "rubric": args.rubric,
+            "reasoning_effort": args.reasoning_effort or (f"strength:{args.reasoning_strength}" if args.reasoning_strength else None), "seed": args.seed, "rubric": args.rubric,
             "prompt_file": str(prompt_path.relative_to(ROOT)),
             "prompt_sha": hashlib.sha256(prompt_text.encode()).hexdigest(), "cards": args.cards, "gold": args.gold,
             "started": time.strftime("%Y-%m-%d %H:%M:%S %Z")}
