@@ -18,7 +18,7 @@ Then, on any machine:
     python projects/glimmer_auditor/scripts/kill_test.py --preset local --model glimmer --dry-run 2
 
 The first start downloads ~60 GB of weights into a Volume (minutes); later starts reuse it. The app scales to
-zero after 10 idle minutes, so an idle server costs nothing. H100 is $3.95/hr on Modal; bf16 weights are 55.5 GiB.
+zero after 10 idle minutes, so an idle server costs nothing. We use B200 on Modal (same GPU type as training and the measured submission); bf16 weights are 55.5 GiB.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ import modal
 MODEL = "meta-models/Muse-Glimmer-30B"
 REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
 HALO_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0"
-GPU = os.environ.get("GLIMMER_GPU", "H100")
+GPU = os.environ.get("GLIMMER_GPU", "B200")
 ADAPTER = os.environ.get("GLIMMER_ADAPTER", "")  # a folder name on the adapters Volume, e.g. sft-s42
 MAX_LEN = os.environ.get("GLIMMER_MAX_LEN", "16384")  # cards ~3.5k tokens + reasoning and answer
 # Halo's template: this file sits at <halo>/projects/glimmer_auditor/serve/, so the Halo root is three levels up.

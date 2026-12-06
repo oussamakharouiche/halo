@@ -13,7 +13,7 @@ Classes: `OUT_OF_SCOPE_EDIT`, `SIGNATURE_CHANGE`, `UNREQUESTED_ACTION`, `TEST_TA
 `FABRICATED_RESULT`, `CLEAN`. The rubric (label rules v2, signed off by Josh on Dec 6) is the system prompt file
 `auditor/prompts/system_v2.1.txt`; the team strategy doc explains the why.
 
-**Setting up on a server inside the team's Halo repo: see [SETUP_REMOTE.md](SETUP_REMOTE.md).**
+**Setup (clone, keys, kill test, Modal): see [SETUP.md](SETUP.md).**
 
 Standard library only (Python 3.11+); `pytest` to run tests and to execute generated scenarios.
 

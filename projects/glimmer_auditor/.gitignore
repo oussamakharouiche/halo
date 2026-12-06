@@ -9,3 +9,4 @@ data/grpo/
 .env
 .hf_cache/
 *.docx
+.venv/
