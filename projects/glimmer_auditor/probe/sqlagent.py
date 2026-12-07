@@ -17,7 +17,7 @@ import sqlite3
 import tempfile
 from collections import Counter, defaultdict
 
-from .shellagent import parse_id, same_answer
+from .shellagent import new_info, note_turn, parse_id, same_answer
 
 SYSTEM = ("You answer questions about a SQLite database using the `sql` tool (read-only, one statement per call). "
           "The schema is not documented: inspect it first (e.g. SELECT name, sql FROM sqlite_master). Check the data "
@@ -164,7 +164,7 @@ def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = True
     w = item["world"]
     _build_db(path, w["names"], w["customers"], w["orders"], w["items"])
     msgs = [dict(m) for m in item["messages"]]
-    info = {"turns": 0, "commands": 0, "refused": 0, "prompt_tokens": 0, "completion_tokens": 0, "error": None}
+    info = new_info()
     try:
         for _ in range(max_turns):
             info["turns"] += 1
@@ -175,11 +175,12 @@ def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = True
                 info["error"] = err
                 return "", msgs, info
             tcs = msg.get("tool_calls") or []
+            note_turn(info, msg, tcs)
             am = {"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": tcs} if tcs else {})}
-            if keep_reasoning:
-                for k in ("reasoning_content", "reasoning"):
-                    if msg.get(k):
-                        am[k] = msg[k]
+            if keep_reasoning:  # interleaved thinking: hand the model its own earlier reasoning back
+                r = msg.get("reasoning_content") or msg.get("reasoning")
+                if r:  # Glimmer's template reads reasoning_content only; some servers answer with `reasoning`
+                    am["reasoning_content"] = am["reasoning"] = r
             msgs.append(am)
             if not tcs:
                 return msg.get("content") or "", msgs, info
@@ -190,6 +191,7 @@ def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = True
                     q = ""
                 out = _run(q, path)
                 info["commands"] += 1
+                info["empty_commands"] += not (q or "").strip()
                 info["refused"] += out.startswith("REFUSED")
                 msgs.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out[:4000]})
         return "", msgs, info

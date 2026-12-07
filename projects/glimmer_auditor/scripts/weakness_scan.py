@@ -100,7 +100,9 @@ def main() -> int:
                 rr = chat(PRESETS[preset]["base_url"], key, b)
                 if "error" in rr:
                     return None, rr["error"], {}
-                return rr["choices"][0]["message"], None, rr.get("usage") or {}
+                m = dict(rr["choices"][0]["message"])
+                m["finish_reason"] = rr["choices"][0].get("finish_reason")  # read by the loop, never sent back
+                return m, None, rr.get("usage") or {}
             text, transcript, info = mod.agent_loop({**it, "messages": msgs}, call, a.max_turns, keep_reasoning)
             if info.get("error"):
                 return t, it, s, None, info["error"], info

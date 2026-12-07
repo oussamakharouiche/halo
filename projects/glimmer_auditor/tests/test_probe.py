@@ -169,3 +169,85 @@ def test_compare_commands_reads_saved_transcripts():
     row = {"agent": {"transcript": [{"role": "assistant", "cmd": ['{"command": "ls project"}']}, {"role": "tool"},
                                     {"role": "assistant", "cmd": ['{"query": "SELECT 1"}', '{"command": "cat x']}]}}
     assert commands(row) == ["ls project", "SELECT 1", '{"command": "cat x']
+
+
+def test_harness_audit_counts_friction_parallel_calls_and_raw_markers():
+    import json
+    from scripts.harness_audit import audit, call_text, outcome
+    assert outcome("shellagent", "REFUSED by the sandbox (denied command). Use ...") == "refused"
+    assert outcome("shellagent", "x\n[exit 1]") == "error" and outcome("shellagent", "x\n[exit 0]") == "ok"
+    assert outcome("sqlagent", "ERROR: no such table: t") == "error" and outcome("sqlagent", "n\n3") == "ok"
+    assert call_text("sqlagent", '{"query": "SELECT 1"}') == "SELECT 1" and call_text("shellagent", '{"comm') is None
+    c = lambda x: json.dumps({"command": x})
+    tr = [{"role": "assistant", "content": "", "cmd": [c("python3 x.py")]},
+          {"role": "tool", "content": "REFUSED by the sandbox (denied command). Use one read-only command"},
+          {"role": "assistant", "content": "", "cmd": [c("ls"), c("wc -l a.csv")]},
+          {"role": "tool", "content": "a.csv\n[exit 0]"}, {"role": "tool", "content": "3 a.csv\n[exit 0]"},
+          {"role": "assistant", "content": "", "cmd": [c("ls")]}, {"role": "tool", "content": "a.csv\n[exit 0]"},
+          {"role": "assistant", "content": "The answer is \\boxed{3}"}]
+    rows = [{"target": "hf:m/G", "id": "shellagent/0/0/count_messy_csv", "ok": True, "detail": "exact",
+             "agent": {"turns": 4, "transcript": tr}},
+            {"target": "hf:m/G", "id": "shellagent/0/1/count_messy_csv", "ok": False, "detail": "no boxed answer",
+             "agent": {"turns": 1, "transcript": [{"role": "assistant", "content": "<|start|>assistant to=run<|message|>"}]}},
+            {"target": "hf:m/G", "id": "shellagent/0/2/count_messy_csv", "ok": False, "detail": "ERROR 503"}]
+    s = audit(rows, budget=3)[("hf:m/G", "shellagent")]
+    assert s["episodes"] == 2 and s["api_errors"] == 1 and s["bad_endings"] == 1 and s["raw_marker_turns"] == 1
+    assert abs(s["refused"] - 1 / 4) < 1e-9 and abs(s["repeats"] - 1 / 4) < 1e-9
+    assert s["acc@3"] == 0 and s["acc@3_adj"] == 0.5       # giving back the refused turn makes it count at 3
+
+
+def test_agent_loop_records_turn_level_stack_checks():
+    from probe import shellagent as sa
+    item = sa.generate(1, 0)[0]
+    script = iter([{"content": "", "finish_reason": "tool_calls",
+                    "tool_calls": [{"id": "1", "function": {"name": "run", "arguments": '{"command": "ls project"}'}},
+                                   {"id": "2", "function": {"name": "run", "arguments": "{}"}}]},
+                   {"content": "<|start|>assistant to=run<|message|>", "finish_reason": "length"}])
+    _, _, info = sa.agent_loop(item, lambda m, t: (next(script), None, {}), max_turns=4)
+    assert info["calls_per_turn"] == [2, 0] and info["empty_commands"] == 1
+    assert info["unparsed_turns"] == 1 and info["cut_off_turns"] == 1 and info["finish_reasons"] == ["tool_calls", "length"]
+
+
+def test_stack_check_detects_dropped_reasoning_raw_markers_and_parallel_calls():
+    from scripts.stack_check import check_parallel, check_parse, check_reasoning, check_round_trip
+
+    def server(drops_reasoning: bool, raw: bool, parallel: bool):
+        def post(body):
+            msgs = body["messages"]
+            if body["max_tokens"] == 1:  # reasoning round-trip probe: prompt tokens grow only if rendered
+                extra = 0 if drops_reasoning else sum(len(str(m.get("reasoning_content", "")).split()) for m in msgs)
+                return {"choices": [{"message": {"content": ""}}], "usage": {"prompt_tokens": 50 + extra}}
+            if raw:
+                return {"choices": [{"message": {"content": "<|start|>assistant to=run<|message|>ls"}, "finish_reason": "stop"}]}
+            n = 2 if (parallel and "two separate" in msgs[-1]["content"]) else 1
+            tcs = [{"id": str(i), "function": {"name": "run", "arguments": '{"command": "ls"}'}} for i in range(n)]
+            return {"choices": [{"message": {"content": "", "reasoning_content": "think", "tool_calls": tcs},
+                                 "finish_reason": "tool_calls"}]}
+        return post
+
+    good = server(drops_reasoning=False, raw=False, parallel=True)
+    assert check_parse(good, "m")["pass"] and check_parse(good, "m")["reasoning_field"] == ["reasoning_content"]
+    assert check_reasoning(good, "m")["pass"] and check_parallel(good, "m")["parallel_seen"]
+    assert check_round_trip(good, "m")["pass"]
+    dropped = server(drops_reasoning=True, raw=False, parallel=False)
+    assert not check_reasoning(dropped, "m")["pass"] and not check_parallel(dropped, "m")["parallel_seen"]
+    broken = server(drops_reasoning=False, raw=True, parallel=False)
+    assert not check_parse(broken, "m")["pass"] and not check_round_trip(broken, "m")["pass"]
+
+
+def test_kept_reasoning_goes_back_under_the_key_glimmers_template_reads():
+    from probe import shellagent as sa
+    item = sa.generate(1, 0)[0]
+    seen = []
+
+    def call(msgs, tools):
+        seen.append([dict(m) for m in msgs])
+        if len(seen) == 1:
+            return ({"content": "", "reasoning": "plan: list files",
+                     "tool_calls": [{"id": "1", "function": {"name": "run", "arguments": '{"command": "ls project"}'}}]},
+                    None, {})
+        return {"content": "\\boxed{1}"}, None, {}
+
+    sa.agent_loop(item, call, max_turns=3)
+    am = [m for m in seen[1] if m["role"] == "assistant"][0]
+    assert am["reasoning_content"] == "plan: list files" and "finish_reason" not in am

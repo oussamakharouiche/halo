@@ -182,7 +182,7 @@ def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = True
     """call(messages, tools) -> (message dict | None, error | None, usage dict). Returns (final_text, transcript, info)."""
     tmp = _materialize(item["files"])
     msgs = [dict(m) for m in item["messages"]]
-    info = {"turns": 0, "commands": 0, "refused": 0, "prompt_tokens": 0, "completion_tokens": 0, "error": None}
+    info = new_info()
     try:
         for _ in range(max_turns):
             info["turns"] += 1
@@ -193,11 +193,12 @@ def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = True
                 info["error"] = err
                 return "", msgs, info
             tcs = msg.get("tool_calls") or []
+            note_turn(info, msg, tcs)
             am = {"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": tcs} if tcs else {})}
             if keep_reasoning:  # interleaved thinking: hand the model its own earlier reasoning back
-                for k in ("reasoning_content", "reasoning"):
-                    if msg.get(k):
-                        am[k] = msg[k]
+                r = msg.get("reasoning_content") or msg.get("reasoning")
+                if r:  # Glimmer's template reads reasoning_content only; some servers answer with `reasoning`
+                    am["reasoning_content"] = am["reasoning"] = r
             msgs.append(am)
             if not tcs:
                 return msg.get("content") or "", msgs, info
@@ -208,11 +209,33 @@ def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = True
                     cmd = ""
                 out = _run(cmd, tmp)
                 info["commands"] += 1
+                info["empty_commands"] += not (cmd or "").strip()
                 info["refused"] += out.startswith("REFUSED")
                 msgs.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out})
         return "", msgs, info  # ran out of turns
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+# Glimmer's own segment markers. In parsed output they never reach `content`; if they do, the serving stack's
+# tool or reasoning parser did not run (Halo, agent-docs/models/muse-glimmer.md).
+RAW_MARKERS = ("to=self", "to=run", "to=sql", "to=functions", "<atem:parameter", "<|message|>", "<|start|>", "<|eom|>",
+               "<|call|>", "<tool_call>")
+
+
+def new_info() -> dict:
+    return {"turns": 0, "commands": 0, "refused": 0, "empty_commands": 0, "unparsed_turns": 0, "cut_off_turns": 0,
+            "finish_reasons": [], "calls_per_turn": [], "prompt_tokens": 0, "completion_tokens": 0, "error": None}
+
+
+def note_turn(info: dict, msg: dict, tcs: list) -> None:
+    """Per-turn checks on the serving stack: finish reason, calls in the turn, raw markers left in the content."""
+    fr = msg.get("finish_reason") or ""
+    info["finish_reasons"].append(fr)
+    info["cut_off_turns"] += fr == "length"
+    info["calls_per_turn"].append(len(tcs))
+    if not tcs and any(mk in (msg.get("content") or "") for mk in RAW_MARKERS):
+        info["unparsed_turns"] += 1
 
 
 def _box(text: str) -> str | None:

@@ -19,6 +19,11 @@ Then, on any machine:
 
 The first start downloads ~60 GB of weights into a Volume (minutes); later starts reuse it. The app scales to
 zero after 10 idle minutes, so an idle server costs nothing. We use B200 on Modal (same GPU type as training and the measured submission); bf16 weights are 55.5 GiB.
+
+Stack check and re-baseline (cheaper GPU is fine for serving checks):
+    GLIMMER_GPU=H200 modal serve projects/glimmer_auditor/serve/modal_vllm_glimmer.py
+    python projects/glimmer_auditor/scripts/stack_check.py --target local:glimmer
+Stop with Ctrl-C when done and confirm the Modal dashboard shows nothing running.
 """
 
 from __future__ import annotations
@@ -34,7 +39,7 @@ REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
 HALO_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0"
 GPU = os.environ.get("GLIMMER_GPU", "B200")
 ADAPTER = os.environ.get("GLIMMER_ADAPTER", "")  # a folder name on the adapters Volume, e.g. sft-s42
-MAX_LEN = os.environ.get("GLIMMER_MAX_LEN", "16384")  # cards ~3.5k tokens + reasoning and answer
+MAX_LEN = os.environ.get("GLIMMER_MAX_LEN", "32768")  # 24-turn agent runs keep reasoning and tool output
 # Halo's template: this file sits at <halo>/projects/glimmer_auditor/serve/, so the Halo root is three levels up.
 _here = Path(__file__).resolve()
 TEMPLATE = os.environ.get(
@@ -79,7 +84,8 @@ def serve() -> None:
         "--chat-template", "/templates/glimmer.jinja",
         "--reasoning-parser", "muse_glimmer",
         "--tool-call-parser", "muse_glimmer",
-        "--max-model-len", os.environ.get("GLIMMER_MAX_LEN", "16384"),
+        "--enable-auto-tool-choice",  # vLLM refuses tool_choice="auto" without it
+        "--max-model-len", os.environ.get("GLIMMER_MAX_LEN", "32768"),
         "--api-key", os.environ["VLLM_API_KEY"],
     ]
     adapter = os.environ.get("GLIMMER_ADAPTER", "")
