@@ -50,7 +50,9 @@ TEMPLATE = os.environ.get(
 image = (
     modal.Image.from_registry(HALO_IMAGE)
     .entrypoint([])
-    .run_commands(f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}'")
+    # Modal reads the image's Python version through `python`; the Halo vLLM image ships only `python3`
+    .run_commands('ln -sf "$(command -v python3)" /usr/local/bin/python',
+                  f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}'")
     .env({"VLLM_SERVER_DEV_MODE": "0", "GLIMMER_ADAPTER": ADAPTER, "GLIMMER_MAX_LEN": MAX_LEN})
 )
 if modal.is_local():

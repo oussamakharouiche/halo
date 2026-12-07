@@ -19,7 +19,7 @@ from pathlib import Path
 
 import _common  # noqa: F401
 
-from auditor.gen.llm import PRESETS
+from auditor.gen.llm import PRESETS, require_local_url
 from probe import precise, shell, shellagent, sqlagent, toolargs
 from probe.client import chat, parse_calls
 
@@ -62,6 +62,7 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out")
     a = ap.parse_args()
+    require_local_url(a.targets)
     fams = [f for f in a.families.split(",") if f]
     items = []
     for f in fams:

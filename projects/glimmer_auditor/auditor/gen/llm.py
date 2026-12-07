@@ -78,6 +78,12 @@ PRESETS: dict[str, dict[str, str]] = {
     },
 }
 
+def require_local_url(targets) -> None:
+    """local: targets must name the server explicitly; the localhost default can reach someone else's server."""
+    if any(str(t).startswith("local:") for t in targets) and not os.environ.get("LOCAL_BASE_URL"):
+        raise SystemExit("LOCAL_BASE_URL is not set: add LOCAL_BASE_URL=<the modal.run address>/v1 to .env first")
+
+
 TRAINABLE_MODEL_HINTS = ("glimmer", "gpt-oss")  # Muse Glimmer (Apache-2.0), gpt-oss (Apache-2.0)
 
 

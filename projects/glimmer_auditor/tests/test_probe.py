@@ -251,3 +251,14 @@ def test_kept_reasoning_goes_back_under_the_key_glimmers_template_reads():
     sa.agent_loop(item, call, max_turns=3)
     am = [m for m in seen[1] if m["role"] == "assistant"][0]
     assert am["reasoning_content"] == "plan: list files" and "finish_reason" not in am
+
+
+def test_local_targets_need_an_explicit_server_address(monkeypatch):
+    import pytest
+    from auditor.gen.llm import require_local_url
+    monkeypatch.delenv("LOCAL_BASE_URL", raising=False)
+    require_local_url(["hf:meta-models/Muse-Glimmer-30B"])            # other presets are unaffected
+    with pytest.raises(SystemExit):
+        require_local_url(["local:glimmer"])
+    monkeypatch.setenv("LOCAL_BASE_URL", "https://example.modal.run/v1")
+    require_local_url(["local:glimmer"])

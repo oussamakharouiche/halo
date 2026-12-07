@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from auditor.gen.llm import PRESETS, load_dotenv  # noqa: E402
+from auditor.gen.llm import PRESETS, load_dotenv, require_local_url  # noqa: E402
 from probe.client import chat  # noqa: E402
 from probe.shellagent import RAW_MARKERS, TOOLS  # noqa: E402
 
@@ -110,6 +110,7 @@ def main() -> int:
     ap.add_argument("--out", help="write the results as JSON here")
     a = ap.parse_args()
     load_dotenv()
+    require_local_url([a.target])
     preset, model = a.target.split(":", 1)
     p = PRESETS[preset]
     key = os.environ.get(p["key_env"], "")
