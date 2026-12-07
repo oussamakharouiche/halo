@@ -357,3 +357,130 @@ def test_general_check_ifeval_uses_lm_evals_checker():
     doc = {"key": 1, "prompt": "p", "instruction_id_list": ["change_case:english_lowercase"], "kwargs": [{}]}
     it = {"set": "ifeval", "id": "ifeval/1", "doc": doc}
     assert gc.score(it, "all lowercase here")["ok"] and not gc.score(it, "Not Lowercase")["ok"]
+
+
+def _sampled_run(tmp_path, name, episodes):
+    """A run folder in weakness_scan's format, from (item, turns, target, sample, low, suffix) episodes."""
+    import json
+    from probe import shellagent as sa
+    rows = []
+    for it, turns, target, s, low, suffix in episodes:
+        msgs = [dict(m) for m in it["messages"]]
+        if suffix:
+            msgs[0]["content"] += "\nWhen several commands or queries do not depend on each other's output, send them together."
+        if low:
+            msgs[0]["content"] += "\nReasoning strength: low"
+        seq = []
+        for k, cmds in enumerate(turns):
+            seq.append({"content": "", "reasoning_content": f"plan step {k}",
+                        "tool_calls": [{"id": f"c{k}_{j}", "type": "function",
+                                        "function": {"name": "run", "arguments": json.dumps({"command": c})}}
+                                       for j, c in enumerate(cmds)]})
+        seq.append({"content": f"\\boxed{{{it['answer']}}}", "reasoning_content": "the count is on screen"})
+        calls = iter(seq)
+        text, transcript, info = sa.agent_loop({**it, "messages": msgs},
+                                               lambda m, t: (dict(next(calls)), None, {"completion_tokens": 50}), 8)
+        rows.append({"target": target, "id": it["id"], "sample": s, "ok": sa.score(it, text)[0], "answer": it["answer"],
+                     "agent": {**info, "full": {"messages": transcript, "tools": it["tools"]}}})
+    d = tmp_path / name
+    d.mkdir()
+    (d / "samples.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return str(d)
+
+
+def test_build_agent_sft_keeps_the_shortest_clean_correct_run_and_strips_sampling_prompts(tmp_path):
+    import pytest
+    from probe import shellagent as sa
+    from scripts.build_agent_sft import build
+    it = sa.generate(1, 100)[0]
+    slow = _sampled_run(tmp_path, "low", [(it, [["ls project"], ["ls -R project"], ["wc -l project/*"]], "local:glimmer@low", 0, True, False)])
+    fast = _sampled_run(tmp_path, "batch", [(it, [["ls project", "ls -R project"]], "local:glimmer@low", 1, True, True),
+                                            (it, [["python3 -c 1"]], "local:glimmer@low", 2, True, True)])  # refused: dropped
+    rows, info = build([slow, fast], [None])
+    assert len(rows) == 1 and info["skipped"]["correct but had a refused command"] == 1
+    r = rows[0]
+    assert r["meta"]["source_run"] == fast and r["meta"]["turns"] == 2 and r["meta"]["multi_call_turns"] == 1
+    assert r["messages"][0] == {"role": "system", "content": sa.SYSTEM}          # suffix and strength line gone
+    asst = [m for m in r["messages"] if m["role"] == "assistant"]
+    assert all("reasoning" not in m and m["reasoning_content"] for m in asst) and asst[-1]["content"].startswith("\\boxed")
+    assert [m["name"] for m in r["messages"] if m["role"] == "tool"] == ["run", "run"] and r["tools"] == sa.TOOLS
+    both, _ = build([slow, fast], [None, "low"])
+    assert sorted(x["messages"][0]["content"].endswith("Reasoning strength: low") for x in both) == [False, True]
+    ev = sa.generate(1, 0)[0]
+    with pytest.raises(SystemExit):
+        build([_sampled_run(tmp_path, "eval", [(ev, [["ls project"]], "local:glimmer@low", 0, True, False)])], [None])
+
+
+def test_agent_sft_rows_render_under_glimmers_template():
+    """Our rows through the chat template the SFT config and the server use (when the Halo checkout is present)."""
+    import os
+    from pathlib import Path
+    import pytest
+    jinja2 = pytest.importorskip("jinja2.sandbox")
+    from probe import shellagent as sa
+    from scripts.render_parity import for_template
+    tpl = Path(os.environ.get("GLIMMER_TEMPLATE") or Path(__file__).resolve().parents[3] /
+               "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja")
+    if not tpl.is_file():
+        pytest.skip("Halo chat template not found")
+    env = jinja2.ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True, extensions=["jinja2.ext.loopcontrols"])
+    env.filters["tojson"] = lambda x, **k: __import__("json").dumps(x, ensure_ascii=False)
+    def _raise(msg):
+        raise AssertionError(msg)
+    env.globals["raise_exception"] = _raise
+    t = env.from_string(tpl.read_text())
+    it = sa.generate(1, 100)[0]
+    calls = [{"id": "c0", "type": "function", "function": {"name": "run", "arguments": '{"command": "ls project"}'}}]
+    msgs = [{"role": "system", "content": sa.SYSTEM}, it["messages"][1],
+            {"role": "assistant", "content": "", "reasoning_content": "look first", "tool_calls": calls},
+            {"role": "tool", "tool_call_id": "c0", "name": "run", "content": "logs\n[exit 0]"},
+            {"role": "assistant", "content": "\\boxed{3}", "reasoning_content": "done"}]
+    text = t.render(messages=for_template(msgs), tools=sa.TOOLS, bos_token="", add_generation_prompt=False)
+    assert "Reasoning strength: high." in text and "to=self<|message|>look first" in text
+    assert '<tool_output name="run">' in text and "\\boxed{3}" in text and 'name="command">ls project' in text
+    low = [{**msgs[0], "content": sa.SYSTEM + "\nReasoning strength: low"}] + msgs[1:]
+    assert "Reasoning strength: low" in t.render(messages=for_template(low), tools=sa.TOOLS, bos_token="")
+    assert "Reasoning strength: high." not in t.render(messages=for_template(low), tools=sa.TOOLS, bos_token="")
+
+
+def test_sft_launcher_fills_the_dataset_and_the_served_template():
+    import pytest
+    pytest.importorskip("modal")
+    try:
+        from train.modal_sft import CONFIG, fill_config
+    except SystemExit:
+        pytest.skip("not inside the Halo checkout")
+    out = fill_config(CONFIG.read_text(), "/mnt/halo/data/r.jsonl")
+    assert "- /mnt/halo/data/r.jsonl" in out and "chat_template: /templates/glimmer.jinja" in out
+    assert "tools_field: tools" in out and "__DATASET__" not in out
+
+
+def test_weakness_scan_saves_as_it_goes_stops_when_the_server_is_gone_and_resumes(tmp_path):
+    """A dead server (Modal's 404 after the app stopped) stops the scan early; --resume keeps finished episodes."""
+    import json, os, subprocess, sys, threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from pathlib import Path
+
+    class Gone(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.send_response(404); self.end_headers(); self.wfile.write(b"modal-http: invalid function call")
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), Gone)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "LOCAL_BASE_URL": f"http://127.0.0.1:{srv.server_port}/v1", "LOCAL_API_KEY": "x"}
+    cmd = [sys.executable, "scripts/weakness_scan.py", "--targets", "local:glimmer", "--families", "precise", "--n", "40",
+           "--workers", "2", "--out", str(tmp_path), "--max-consecutive-errors", "5"]
+    r = subprocess.run(cmd, capture_output=True, text=True, cwd=root, env=env)
+    assert r.returncode == 2 and "STOPPED" in r.stdout and not (tmp_path / "samples.jsonl").exists()
+    part = tmp_path / "samples.partial.jsonl"
+    saved = [json.loads(l) for l in part.read_text().splitlines()]
+    assert 5 <= len(saved) < 40 and all(x["detail"].startswith("ERROR") for x in saved)
+    keep = dict(saved[0], detail="exact", ok=True)                  # pretend one episode had finished fine
+    part.write_text(json.dumps(keep) + "\n" + json.dumps(saved[1]) + "\n")
+    r = subprocess.run(cmd + ["--resume"], capture_output=True, text=True, cwd=root, env=env)
+    assert "resume: 1 episodes already saved, 39 to run" in r.stdout
+    assert json.loads(part.read_text().splitlines()[0])["detail"] == "exact"   # the finished one is kept
+    srv.shutdown()

@@ -27,6 +27,11 @@ SUFFIXES = {  # control prompts: if a sentence of instructions closes the gap, t
     "efficient": ("You have a small budget of tool calls, so make each one count: look at several files or tables in one "
                   "call, combine steps with pipes or with one query that applies every condition, and give the final "
                   "answer as soon as an output contains it. Do not re-run checks whose results you already have."),
+    # Sampling only (scripts/build_agent_sft.py strips every suffix from the saved system prompt: context distillation,
+    # disclosed in the writeup). Base Glimmer makes parallel calls when asked, never on its own.
+    "batch": ("When several commands or queries do not depend on each other's output, send them together as parallel "
+              "tool calls in the same turn instead of one per turn. Give the final answer as soon as an output "
+              "contains it."),
 }
 
 FAMILIES = {"shell": shell, "toolargs": toolargs, "precise": precise, "shellagent": shellagent, "sqlagent": sqlagent,
@@ -58,10 +63,14 @@ def main() -> int:
     ap.add_argument("--full-transcripts", action="store_true", help="multi-step: also save each untruncated conversation, "
                     "reasoning included (training data for rejection sampling)")
     ap.add_argument("--system-suffix", help="append to the system prompt: a preset name (" + ", ".join(SUFFIXES) +
-                    ") or literal text. A control, never used for training data")
+                    ") or literal text. `efficient` is a control; `batch` is for sampling training runs, and build_agent_sft.py strips any suffix from the saved prompt")
     ap.add_argument("--dry-run", action="store_true", help="4 items per family, one sample")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out")
+    ap.add_argument("--resume", action="store_true", help="skip the episodes already saved in --out/samples.partial.jsonl "
+                    "(every finished episode is saved there as it ends; API errors are re-run)")
+    ap.add_argument("--max-consecutive-errors", type=int, default=25, help="stop early when this many API errors come in "
+                    "a row (the server is gone); what finished is kept for --resume")
     a = ap.parse_args()
     require_local_url(a.targets)
     fams = [f for f in a.families.split(",") if f]
@@ -129,6 +138,30 @@ def main() -> int:
     sub = defaultdict(lambda: defaultdict(list))   # (target, family) -> subtype -> [ok]
     usage = defaultdict(lambda: defaultdict(float))
     rows = []
+    out = Path(a.out or f"runs/scan_{time.strftime('%m%d-%H%M')}{'_dry' if a.dry_run else ''}")
+    out.mkdir(parents=True, exist_ok=True)
+    partial = out / "samples.partial.jsonl"
+    by_id = {it["id"]: it for it in items}
+    if a.resume and partial.exists():
+        done = {}
+        for ln in partial.open():
+            if ln.strip():
+                r = json.loads(ln)
+                if not str(r.get("detail", "")).startswith("ERROR") and r["id"] in by_id:
+                    done[(r["target"], r["id"], r["sample"])] = r
+        jobs = [j for j in jobs if (j[0], j[5]["id"], j[6]) not in done]
+        for r in done.values():
+            it = by_id[r["id"]]
+            rows.append(r)
+            res[r["target"]][it["family"]].append(r["ok"])
+            sub[(r["target"], it["family"])][it["subtype"]].append(r["ok"])
+            usage[r["target"]]["completion_tokens"] += float(((r.get("agent") or {}).get("completion_tokens")) or 0)
+        print(f"resume: {len(done)} episodes already saved, {len(jobs)} to run")
+    part = partial.open("w")
+    for r in rows:
+        part.write(json.dumps(r, ensure_ascii=False) + "\n")
+    part.flush()
+    aborted, consecutive = False, 0
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
         futs = [ex.submit(one, j) for j in jobs]
         for n, f in enumerate(as_completed(futs), 1):
@@ -148,8 +181,22 @@ def main() -> int:
             rows.append({"target": t, "id": it["id"], "sample": s, "ok": ok, "detail": detail, "answer": it.get("answer"),
                          "text": text[:3000],
                          "calls": calls, "agent": (msg or {}).get("agent")})
+            part.write(json.dumps(rows[-1], ensure_ascii=False) + "\n")
+            part.flush()
+            consecutive = consecutive + 1 if err else 0
+            if consecutive >= a.max_consecutive_errors:
+                print(f"\nSTOPPED: {consecutive} API errors in a row (last: {str(err)[:120]}). The server is probably "
+                      f"down: restart it, then run the same command with --resume.")
+                for ff in futs:
+                    ff.cancel()
+                aborted = True
+                break
             print(f"[{n}/{len(jobs)}] {t.split(':')[1][-28:]} {it['id']} #{s}: {'ok' if ok else 'X'} {'' if ok else detail[:90]}")
 
+    part.close()
+    if aborted:
+        print(f"kept {len(rows)} finished episodes in {partial}")
+        return 2
     targets = list(res)
     agent_note = (f"; max turns {a.max_turns}; reasoning {'dropped' if a.drop_reasoning else 'kept'}; scale {a.scale}"
                   + (f"; system suffix {a.system_suffix[:40]!r}" if a.system_suffix else "")
@@ -168,8 +215,6 @@ def main() -> int:
                 (lambda v: f"{sum(v)}/{len(v)}" if v else "-")(sub[(t, f)].get(s, [])) for t in targets) + " |")
     report = "\n".join(L) + "\n"
     print("\n" + report)
-    out = Path(a.out or f"runs/scan_{time.strftime('%m%d-%H%M')}{'_dry' if a.dry_run else ''}")
-    out.mkdir(parents=True, exist_ok=True)
     (out / "report.md").write_text(report)
     with (out / "samples.jsonl").open("w") as fh:
         for r in rows:

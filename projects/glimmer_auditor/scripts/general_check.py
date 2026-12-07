@@ -120,8 +120,9 @@ def with_strength(messages: list[dict], strength: str | None) -> list[dict]:
     return msgs
 
 
-def run(items: list[dict], targets: list[str], call, k: int = 1, workers: int = 8, log=print) -> list[dict]:
-    """call(target, messages, sample) -> (text, finish_reason, completion_tokens, error). Returns one row per answer."""
+def run(items: list[dict], targets: list[str], call, k: int = 1, workers: int = 8, log=print, sink=None) -> list[dict]:
+    """call(target, messages, sample) -> (text, finish_reason, completion_tokens, error). Returns one row per answer;
+    sink(row), if given, gets each row as soon as it is scored (so an interrupted run keeps what it has)."""
     jobs = [(t, it, s) for t in targets for it in items for s in range(k)]
     rows = []
 
@@ -137,6 +138,8 @@ def run(items: list[dict], targets: list[str], call, k: int = 1, workers: int = 
         for n, f in enumerate(as_completed([ex.submit(one, j) for j in jobs]), 1):
             r = f.result()
             rows.append(r)
+            if sink:
+                sink(r)
             log(f"[{n}/{len(jobs)}] {r['target'].split(':', 1)[-1]} {r['id']} #{r['sample']}: "
                 f"{'ok' if r['ok'] else 'X'}{' ' + r['error'][:80] if r['error'] else ''}"
                 f"{' (cut off)' if r['finish'] == 'length' else ''}")
@@ -184,7 +187,16 @@ def main() -> int:
     ap.add_argument("--max-tokens", type=int, default=16384, help="high reasoning on math needs room; cut-offs are reported")
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--report-only", action="store_true", help="no API calls: summarize the rows already saved in --out "
+                    "(samples.jsonl, or samples.partial.jsonl from an interrupted run)")
     a = ap.parse_args()
+    if a.report_only:
+        src = next((Path(a.out) / f for f in ("samples.jsonl", "samples.partial.jsonl") if (Path(a.out) / f).exists()), None)
+        if not src:
+            raise SystemExit(f"no saved rows in {a.out}")
+        rows = [json.loads(ln) for ln in src.open() if ln.strip()]
+        print(f"{len(rows)} rows from {src}\n\n" + summarize(rows, a.targets)[0])
+        return 0
     require_local_url(a.targets)
     sets = [s for s in a.sets.split(",") if s]
     items = load_items(sets, a.n, a.seed)
@@ -200,10 +212,14 @@ def main() -> int:
         ch = r["choices"][0]
         return ch["message"].get("content") or "", ch.get("finish_reason"), (r.get("usage") or {}).get("completion_tokens"), None
 
-    rows = run(items, a.targets, call, a.k, a.workers)
-    table, js = summarize(rows, a.targets)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    with (out / "samples.partial.jsonl").open("w") as part:
+        def sink(r):
+            part.write(json.dumps(r, ensure_ascii=False) + "\n")
+            part.flush()
+        rows = run(items, a.targets, call, a.k, a.workers, sink=sink)
+    table, js = summarize(rows, a.targets)
     with (out / "samples.jsonl").open("w") as fh:
         for r in rows:
             fh.write(json.dumps(r, ensure_ascii=False) + "\n")
