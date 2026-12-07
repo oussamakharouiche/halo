@@ -20,7 +20,7 @@ from pathlib import Path
 import _common  # noqa: F401
 
 from auditor.gen.llm import PRESETS, require_local_url
-from probe import precise, shell, shellagent, sqlagent, toolargs
+from probe import precise, shell, shellagent, shellhard, sqlagent, sqlhard, toolargs
 from probe.client import chat, parse_calls
 
 SUFFIXES = {  # control prompts: if a sentence of instructions closes the gap, training has less to add
@@ -29,7 +29,8 @@ SUFFIXES = {  # control prompts: if a sentence of instructions closes the gap, t
                   "answer as soon as an output contains it. Do not re-run checks whose results you already have."),
 }
 
-FAMILIES = {"shell": shell, "toolargs": toolargs, "precise": precise, "shellagent": shellagent, "sqlagent": sqlagent}
+FAMILIES = {"shell": shell, "toolargs": toolargs, "precise": precise, "shellagent": shellagent, "sqlagent": sqlagent,
+            "shellhard": shellhard, "sqlhard": sqlhard}
 
 
 def parse_target(t: str):

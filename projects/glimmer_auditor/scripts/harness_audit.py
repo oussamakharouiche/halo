@@ -31,8 +31,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from probe.shellagent import RAW_MARKERS  # noqa: E402
 
-FAMILIES = ("shellagent", "sqlagent")
-ARG_KEY = {"shellagent": "command", "sqlagent": "query"}
+FAMILIES = ("shellagent", "sqlagent", "shellhard", "sqlhard")
+ARG_KEY = {"shellagent": "command", "sqlagent": "query", "shellhard": "command", "sqlhard": "query"}
 
 
 def call_text(family: str, raw_args: str) -> str | None:
@@ -49,7 +49,7 @@ def outcome(family: str, out: str) -> str:
     o = out or ""
     if o.startswith("REFUSED"):
         return "refused"
-    if family == "sqlagent":
+    if family in ("sqlagent", "sqlhard"):
         return "error" if o.startswith("ERROR") else "ok"
     if o.startswith("[timeout"):
         return "error"

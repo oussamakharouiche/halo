@@ -69,9 +69,13 @@ def _world(rng: random.Random, scale: int = 1):
     return names, customers, orders, items
 
 
-def _build_db(path, names, customers, orders, items):
+def _build_db(path, names, customers, orders, items, refunds=None):
     con = sqlite3.connect(path)
     n = names
+    if refunds is not None:  # sqlhard worlds only; the sqlagent worlds stay exactly as they were
+        con.execute(f"CREATE TABLE {n['tr']} (id INTEGER PRIMARY KEY, {n['tr_order']} INTEGER, {n['tr_amount']} TEXT, created TEXT)")
+        con.executemany(f"INSERT INTO {n['tr']} VALUES (?,?,?,?)",
+                        [(r["id"], r["order"], r["amount_txt"], r["date"]) for r in refunds])
     con.execute(f"CREATE TABLE {n['tc']} (id INTEGER PRIMARY KEY, email TEXT, full_name TEXT, country TEXT, is_deleted INTEGER)")
     con.execute(f"CREATE TABLE {n['to']} (id INTEGER PRIMARY KEY, customer_id INTEGER, {n['ct']} TEXT, {n['cs']} TEXT, created TEXT)")
     con.execute(f"CREATE TABLE {n['ti']} (order_id INTEGER, sku TEXT, qty INTEGER, unit_price REAL)")
@@ -162,7 +166,7 @@ def agent_loop(item: dict, call, max_turns: int = 8, keep_reasoning: bool = True
     tmp = tempfile.mkdtemp(prefix="probe_sql_")
     path = os.path.join(tmp, "shop.db")
     w = item["world"]
-    _build_db(path, w["names"], w["customers"], w["orders"], w["items"])
+    _build_db(path, w["names"], w["customers"], w["orders"], w["items"], w.get("refunds"))
     msgs = [dict(m) for m in item["messages"]]
     info = new_info()
     try:

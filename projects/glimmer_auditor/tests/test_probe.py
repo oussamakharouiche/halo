@@ -262,3 +262,33 @@ def test_local_targets_need_an_explicit_server_address(monkeypatch):
         require_local_url(["local:glimmer"])
     monkeypatch.setenv("LOCAL_BASE_URL", "https://example.modal.run/v1")
     require_local_url(["local:glimmer"])
+
+
+def test_hard_families_match_an_independent_solver_and_leave_easy_worlds_alone():
+    import sqlite3, tempfile, os
+    from hard_oracle import shell_solve, sql_solve
+    from probe import shellhard as sh, sqlhard as sqh, sqlagent as sq
+    from probe.shellagent import same_answer
+    for seed, scale in ((0, 1), (100, 1), (1, 4)):
+        for it in sh.generate(12, seed, scale):
+            assert same_answer(shell_solve(it), it["answer"]), it["id"]
+            assert sh.answer_for(it["id"]) == it["answer"]
+        for it in sqh.generate(12, seed, scale):
+            assert same_answer(sql_solve(it), it["answer"]), it["id"]
+            assert sqh.answer_for(it["id"]) == it["answer"]
+    easy = sq.generate(1, 0)[0]["world"]
+    d = tempfile.mkdtemp(); p = os.path.join(d, "x.db")
+    sq._build_db(p, easy["names"], easy["customers"], easy["orders"], easy["items"], easy.get("refunds"))
+    assert len(sqlite3.connect(p).execute("select name from sqlite_master where type='table'").fetchall()) == 3
+
+
+def test_hard_sql_agent_loop_sees_the_refunds_table():
+    import json
+    from probe import sqlhard as sqh
+    it = sqh.generate(1, 0)[0]
+    tr = it["world"]["names"]["tr"]
+    calls = iter([{"content": "", "tool_calls": [{"id": "1", "function": {"name": "sql",
+                   "arguments": json.dumps({"query": f"SELECT COUNT(*) FROM {tr}"})}}]},
+                  {"content": f"\\boxed{{{it['answer']}}}"}])
+    text, msgs, info = sqh.agent_loop(it, lambda m, t: (next(calls), None, {}), max_turns=4)
+    assert not msgs[3]["content"].startswith("ERROR") and sqh.score(it, text)[0]

@@ -29,16 +29,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from probe import shellagent, sqlagent  # noqa: E402
+from probe import shellagent, shellhard, sqlagent, sqlhard  # noqa: E402
 from probe.shellagent import same_answer  # noqa: E402
 
-MODULES = {"shellagent": shellagent, "sqlagent": sqlagent}
+MODULES = {"shellagent": shellagent, "sqlagent": sqlagent, "shellhard": shellhard, "sqlhard": sqlhard}
 BUDGETS = [4, 6, 8, 10, 12, 16, 20, 24, 32]
 
 
 def answer_printed(family: str, tool_output: str, gold: str) -> bool:
     lines = [ln.strip() for ln in (tool_output or "").splitlines()]
-    if family == "sqlagent":
+    if family in ("sqlagent", "sqlhard"):
         data = [ln for ln in lines[1:] if ln and not ln.startswith("...")]
         return len(data) == 1 and any(same_answer(c.strip(), gold) for c in data[0].split(" | "))
     keep = [ln for ln in lines if ln and not re.match(r"^\[(exit \d+|stderr)\]$", ln)]
