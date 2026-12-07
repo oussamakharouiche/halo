@@ -26,9 +26,12 @@ from pathlib import Path
 import modal
 
 HALO_IMAGE = "public.ecr.aws/whitecircle/halo:blackwell-1.3.0"
-HERE = Path(__file__).resolve().parent
-CONFIG = HERE.parent / "configs/sft-glimmer-agent-lora.yaml"
-TEMPLATE = HERE.parents[2] / "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"
+# Paths into the repo exist only on the machine that launches the run. Inside the container this file is
+# /root/modal_sft.py, so nothing may index its parents there (that crash-looped the first smoke run).
+_LOCAL = Path(__file__).resolve().parent.parents if modal.is_local() else None
+CONFIG = (_LOCAL[0] / "configs/sft-glimmer-agent-lora.yaml") if _LOCAL else Path("/configs/sft.yaml")
+TEMPLATE = (_LOCAL[2] / "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja") if _LOCAL else Path(
+    "/templates/glimmer.jinja")
 
 image = (
     modal.Image.from_registry(HALO_IMAGE)

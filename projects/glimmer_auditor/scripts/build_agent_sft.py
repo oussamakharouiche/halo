@@ -14,6 +14,8 @@ reaches the training rows, and neither does the "Reasoning strength" line: a row
 `--levels default,low` also writes each row a second time with "Reasoning strength: low", so the low setting learns
 the same habits.
 
+`--extra` mixes in rows made elsewhere as they are, such as scripts/make_replay.py's general-skills replay.
+
 Each row: {"messages": [...], "tools": [...], "meta": {...}}. Assistant turns keep their reasoning as
 `reasoning_content` (what Glimmer's template renders as its to=self segment), their tool calls, and the final
 \\boxed{} answer; tool turns keep the output the model saw. `meta` records where the row came from.
@@ -109,9 +111,15 @@ def collect(runs: list[str]) -> tuple[dict, Counter]:
     return best, skipped
 
 
-def build(runs: list[str], levels: list[str | None], seed: int = 0) -> tuple[list[dict], dict]:
+def build(runs: list[str], levels: list[str | None], seed: int = 0, extra: list[str] = ()) -> tuple[list[dict], dict]:
     best, skipped = collect(runs)
     rows, stats = [], defaultdict(list)
+    for path in extra:
+        for ln in Path(path).open():
+            if ln.strip():
+                r = json.loads(ln)
+                rows.append(r)
+                stats[r["meta"]["family"]].append(r["meta"])
     for item_id in sorted(best):
         r, run = min(best[item_id], key=lambda x: episode_key(x[0]))
         fam = item_id.split("/")[0]
@@ -135,7 +143,9 @@ def build(runs: list[str], levels: list[str | None], seed: int = 0) -> tuple[lis
 
 
 def report(rows: list[dict], info: dict) -> str:
-    L = [f"{len(rows)} rows", "", "| family | rows | turns (mean) | calls (mean) | rows with a multi-call turn | "
+    n_extra = sum(1 for r in rows if str(r["meta"]["family"]).startswith("replay"))
+    L = [f"{len(rows)} rows" + (f" ({n_extra} replay rows, {n_extra / len(rows):.0%})" if n_extra else ""), "",
+         "| family | rows | turns (mean) | calls (mean) | rows with a multi-call turn | "
          "output tokens (mean) | chars per row (p50 / p95 / max) |", "|---|---|---|---|---|---|---|"]
     for fam, ms in sorted(info["by_family"].items()):
         chars = sorted(len(json.dumps(r["messages"])) for r in rows if r["meta"]["family"] == fam)
@@ -153,9 +163,11 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--levels", default="default", help="default and/or low, comma-separated")
     ap.add_argument("--seed", type=int, default=0, help="row order")
+    ap.add_argument("--extra", action="append", default=[], help="rows to mix in as they are, e.g. the general-skills "
+                    "replay from scripts/make_replay.py (repeatable)")
     a = ap.parse_args()
     levels = [None if lv == "default" else lv for lv in a.levels.split(",") if lv]
-    rows, info = build(a.runs, levels, a.seed)
+    rows, info = build(a.runs, levels, a.seed, a.extra)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8") as fh:

@@ -484,3 +484,52 @@ def test_weakness_scan_saves_as_it_goes_stops_when_the_server_is_gone_and_resume
     assert "resume: 1 episodes already saved, 39 to run" in r.stdout
     assert json.loads(part.read_text().splitlines()[0])["detail"] == "exact"   # the finished one is kept
     srv.shutdown()
+
+
+def test_replay_rows_keep_only_correct_math_and_drop_eval_overlaps():
+    from scripts import make_replay as mr
+    assert mr.gsm8k_answer("so 3 + 4 = 7\n#### 1,234") == "1234"
+    p = {"source": "gsm8k-train", "id": "gsm8k/1", "content": "How many?", "answer": "12"}
+    ok = mr.to_row(p, {"content": "It is \\boxed{12}.", "reasoning_content": "count", "finish_reason": "stop"},
+                   {"completion_tokens": 40})
+    assert ok["messages"][0]["content"].endswith("\\boxed{}.") and ok["messages"][1]["reasoning_content"] == "count"
+    assert ok["tools"] == [] and ok["meta"]["family"] == "replay-gsm8k" and ok["meta"]["level"] == "default"
+    assert mr.to_row(p, {"content": "\\boxed{13}", "finish_reason": "stop"}, {}) is None          # wrong: dropped
+    assert mr.to_row(p, {"content": "\\boxed{12}", "finish_reason": "length"}, {}) is None        # cut off: dropped
+    c = {"source": "oasst1", "id": "oasst1/x", "content": "Write a haiku about rain."}
+    assert mr.to_row(c, {"content": "Soft rain...", "finish_reason": "stop"}, {})["messages"][0]["content"] == c["content"]
+    banned = mr.ngrams("Write a response in which every sentence ends with the word banana and nothing else at all ok")
+    keep, dropped = mr.decontaminate([{"content": "Please write a response in which every sentence ends with the word "
+                                       "banana and nothing else at all ok thanks"}, c], banned)
+    assert dropped == 1 and keep == [c]
+
+
+def test_build_agent_sft_mixes_in_replay_rows(tmp_path):
+    import json
+    from probe import shellagent as sa
+    from scripts.build_agent_sft import build, report
+    it = sa.generate(1, 100)[0]
+    run = _sampled_run(tmp_path, "low", [(it, [["ls project"]], "local:glimmer@low", 0, True, False)])
+    rep = tmp_path / "replay.jsonl"
+    row = {"messages": [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}], "tools": [],
+           "meta": {"id": "gsm8k/1", "family": "replay-gsm8k", "level": "default", "turns": 1, "calls": 0,
+                    "multi_call_turns": 0, "completion_tokens": 30}}
+    rep.write_text(json.dumps(row) + "\n")
+    rows, info = build([run], [None], 0, [str(rep)])
+    assert len(rows) == 2 and "1 replay rows, 50%" in report(rows, info)
+
+
+def test_sft_launcher_imports_inside_the_container():
+    """Modal imports the launcher as /root/modal_sft.py with is_local() False: nothing may index repo paths there."""
+    from pathlib import Path
+    import pytest
+    modal = pytest.importorskip("modal")
+    src = (Path(__file__).resolve().parents[1] / "train/modal_sft.py").read_text()
+    real = modal.is_local
+    modal.is_local = lambda: False
+    try:
+        g = {"__file__": "/root/modal_sft.py", "__name__": "modal_sft"}
+        exec(compile(src, "/root/modal_sft.py", "exec"), g)
+    finally:
+        modal.is_local = real
+    assert str(g["CONFIG"]) == "/configs/sft.yaml" and str(g["TEMPLATE"]) == "/templates/glimmer.jinja"
