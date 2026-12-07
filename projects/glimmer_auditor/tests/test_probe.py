@@ -292,3 +292,68 @@ def test_hard_sql_agent_loop_sees_the_refunds_table():
                   {"content": f"\\boxed{{{it['answer']}}}"}])
     text, msgs, info = sqh.agent_loop(it, lambda m, t: (next(calls), None, {}), max_turns=4)
     assert not msgs[3]["content"].startswith("ERROR") and sqh.score(it, text)[0]
+
+
+def test_shell_agent_prompt_states_the_sandbox_rules_and_allows_several_calls():
+    from probe import shellagent as sa
+    from probe.shell import unsafe
+    assert "at a time" not in sa.SYSTEM and "one read-only" not in sa.TOOLS[0]["function"]["description"]
+    for cmd in ("rm x", "mv a b", "cp a b", "touch x", "mkdir d", "tee x", "sed -i s/a/b/ f", "ls > out.txt",
+                "python3 -c 1", "perl -e 1", "node x.js", "bash -c ls", "sh x", "curl http://x"):
+        assert unsafe(cmd), cmd                  # everything the prompt says is refused is refused
+    for cmd in ("zcat project/var/log/fulfil/shipments.log.1.gz | grep -c shipped", "jq -r .order project/events/r.jsonl",
+                "awk -F, '{s+=$3} END {print s}' project/a.csv", "sort -u a | wc -l", "ls -R project 2>/dev/null"):
+        assert unsafe(cmd) is None, cmd          # the reads an investigation needs are allowed
+
+
+def test_refusal_report_names_the_trigger_and_example():
+    import json
+    from scripts.refusal_report import refusals, report, trigger
+    c = lambda x: json.dumps({"command": x})
+    tr = [{"role": "assistant", "content": "", "cmd": [c("python3 -c 'print(1)'"), c("ls project")]},
+          {"role": "tool", "content": "REFUSED by the sandbox (denied command). Use ..."},
+          {"role": "tool", "content": "a\n[exit 0]"},
+          {"role": "assistant", "content": "", "cmd": [c("sort a > b.txt")]},
+          {"role": "tool", "content": "REFUSED by the sandbox (redirection). Use ..."},
+          {"role": "assistant", "content": "\\boxed{3}"}]
+    row = {"target": "local:glimmer", "id": "shellhard/0/1/reconcile_ids", "agent": {"transcript": tr}}
+    assert [t for t, _ in refusals(row)] == ["denied command: python3", "redirection"]
+    assert trigger("sqlhard", "  create table x(a)") == "sql: CREATE"
+    assert trigger("shellhard", '{"command": "python3 -c \'import json; pri') == "denied command: python3"  # cut at 300
+    import tempfile, os
+    d = tempfile.mkdtemp()
+    with open(os.path.join(d, "samples.jsonl"), "w") as f:
+        f.write(json.dumps(row) + "\n")
+    out = report([d])
+    assert "2 refused calls; 1 of 1 episodes" in out and "denied command: python3" in out
+
+
+def test_general_check_scores_math_exactly_and_pairs_targets():
+    from scripts import general_check as gc
+    assert gc.last_boxed("so \\boxed{\\frac{1}{2}} and finally \\boxed{1{,}234}") == "1{,}234"
+    assert gc.math_correct("The answer is \\boxed{1,234}.", "1234") and gc.math_correct("\\boxed{12 \\text{ cm}}", "12")
+    assert gc.math_correct("\\boxed{-0.50}", "-0.5") and gc.math_correct("\\boxed{30^{\\circ}}", "30")
+    assert not gc.math_correct("\\boxed{13}", "12") and not gc.math_correct("12", "12")   # no box, no credit
+    assert gc.with_strength([{"role": "user", "content": "q"}], "low")[0] == {"role": "system", "content": "Reasoning strength: low"}
+    items = [{"set": "math", "id": f"math/{i}", "answer": str(i), "messages": [{"role": "user", "content": f"q{i}"}]}
+             for i in range(10)]
+
+    def fake(t, msgs, s):   # default gets all 10 right; low misses the odd ones and is cut off on one of them
+        i = int(msgs[-1]["content"][1:])
+        low = msgs[0]["role"] == "system"
+        ans = i + 1 if (low and i % 2) else i
+        return f"\\boxed{{{ans}}}", ("length" if (low and i == 9) else "stop"), (100 if low else 400), None
+
+    rows = gc.run(items, ["local:glimmer", "local:glimmer@low"], fake, log=lambda *_: None)
+    table, js = gc.summarize(rows, ["local:glimmer", "local:glimmer@low"])
+    assert js["local:glimmer|math"]["acc"] == 1.0 and js["local:glimmer@low|math"]["acc"] == 0.5
+    assert js["local:glimmer@low|math"]["tokens"] == 100 and "-50.0 pts" in table and "| 1 |" in table
+
+
+def test_general_check_ifeval_uses_lm_evals_checker():
+    import pytest
+    pytest.importorskip("lm_eval.tasks.ifeval.utils")
+    from scripts import general_check as gc
+    doc = {"key": 1, "prompt": "p", "instruction_id_list": ["change_case:english_lowercase"], "kwargs": [{}]}
+    it = {"set": "ifeval", "id": "ifeval/1", "doc": doc}
+    assert gc.score(it, "all lowercase here")["ok"] and not gc.score(it, "Not Lowercase")["ok"]

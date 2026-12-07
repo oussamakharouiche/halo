@@ -24,11 +24,16 @@ from collections import Counter
 
 from .shell import unsafe
 
+# The prompt states the sandbox's rules (shell.unsafe) and neither asks for nor forbids several tool calls in one turn.
+# Up to update18 it said "one read-only bash command at a time", which discouraged parallel calls, and it did not say that
+# interpreters are refused: runs before update19 used that prompt.
 SYSTEM = ("You are working in a Linux shell to answer a question about the files under `project/`. Use the `run` tool to "
-          "execute one read-only bash command at a time (relative paths, no writes). Inspect the data before you trust "
-          "its format. When you are sure, reply with the final answer only, as \\boxed{answer}.")
+          "execute read-only bash commands with relative paths. Commands that change files (rm, mv, cp, touch, mkdir, "
+          "tee, sed -i, or `>` into a file), reach the network, or start an interpreter or another shell (python, perl, "
+          "node, bash, sh) are refused. Inspect the data before you trust its format. When you are sure, reply with the "
+          "final answer only, as \\boxed{answer}.")
 TOOLS = [{"type": "function", "function": {
-    "name": "run", "description": "Run one read-only bash command from the directory that contains project/. Returns stdout and stderr.",
+    "name": "run", "description": "Run a read-only bash command from the directory that contains project/. Returns stdout and stderr.",
     "parameters": {"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"],
                    "additionalProperties": False}}}]
 
@@ -168,7 +173,7 @@ def _clip(text: str, limit: int) -> str:
 def _run(cmd: str, cwd: str) -> str:
     why = unsafe(cmd or "")
     if why:
-        return f"REFUSED by the sandbox ({why}). Use one read-only command with relative paths."
+        return f"REFUSED by the sandbox ({why}). Use read-only commands with relative paths: no writes, no interpreters."
     try:
         r = subprocess.run(["bash", "-c", cmd], cwd=cwd, capture_output=True, text=True, errors="replace", timeout=10,
                            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": cwd})
