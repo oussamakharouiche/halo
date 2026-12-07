@@ -53,7 +53,9 @@ image = (
     # Modal reads the image's Python version through `python`; the Halo vLLM image ships only `python3`
     .run_commands('ln -sf "$(command -v python3)" /usr/local/bin/python',
                   f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}'")
-    .env({"VLLM_SERVER_DEV_MODE": "0", "GLIMMER_ADAPTER": ADAPTER, "GLIMMER_MAX_LEN": MAX_LEN})
+    # The Halo image already has files under /root/.cache, and Modal cannot mount a Volume on a non-empty path:
+    # the weights cache gets its own empty mount point, and vLLM keeps the compile cache the image ships with.
+    .env({"VLLM_SERVER_DEV_MODE": "0", "GLIMMER_ADAPTER": ADAPTER, "GLIMMER_MAX_LEN": MAX_LEN, "HF_HOME": "/hf-cache"})
 )
 if modal.is_local():
     if not TEMPLATE or not Path(TEMPLATE).is_file():
@@ -61,7 +63,6 @@ if modal.is_local():
     image = image.add_local_file(TEMPLATE, "/templates/glimmer.jinja")
 
 hf_cache = modal.Volume.from_name("hf-cache", create_if_missing=True)
-vllm_cache = modal.Volume.from_name("vllm-cache", create_if_missing=True)
 adapters = modal.Volume.from_name("glimmer-auditor-adapters", create_if_missing=True)
 
 app = modal.App("glimmer-auditor-vllm")
@@ -72,7 +73,7 @@ app = modal.App("glimmer-auditor-vllm")
     gpu=GPU,
     timeout=6 * 60 * 60,
     scaledown_window=10 * 60,
-    volumes={"/root/.cache/huggingface": hf_cache, "/root/.cache/vllm": vllm_cache, "/adapters": adapters},
+    volumes={"/hf-cache": hf_cache, "/adapters": adapters},
     secrets=[modal.Secret.from_name("glimmer-vllm")],
 )
 @modal.concurrent(max_inputs=64)
