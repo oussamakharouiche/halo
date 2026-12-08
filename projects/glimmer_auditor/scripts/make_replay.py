@@ -103,6 +103,18 @@ def to_row(p: dict, msg: dict, usage: dict) -> dict | None:
                      "turns": 1, "calls": 0, "multi_call_turns": 0}}
 
 
+def stop_on_interrupt(note: str = "finished work is saved; run the same command with --resume") -> None:
+    """Ctrl-C (or SIGTERM) ends the process at once. Without this, a thread pool's shutdown keeps running every queued
+    request after Ctrl-C, unsaved, for hours. Saved rows are flushed as they finish, so nothing finished is lost."""
+    import signal
+
+    def _stop(signum, frame):
+        print(f"\ninterrupted ({signal.Signals(signum).name}): {note}", flush=True)
+        os._exit(130)
+    signal.signal(signal.SIGINT, _stop)
+    signal.signal(signal.SIGTERM, _stop)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--math", type=int, default=250, help="GSM8K-train rows to keep")
@@ -115,6 +127,7 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--resume", action="store_true")
     a = ap.parse_args()
+    stop_on_interrupt()
     require_local_url([a.target])
     preset, _, model = a.target.partition(":")
     if "@" in model:

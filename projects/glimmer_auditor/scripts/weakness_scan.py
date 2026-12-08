@@ -4,7 +4,9 @@
     python scripts/weakness_scan.py --targets hf:meta-models/Muse-Glimmer-30B --families shell,toolargs,precise --n 40 --dry-run
     python scripts/weakness_scan.py --targets hf:meta-models/Muse-Glimmer-30B nebius:Qwen/Qwen3-30B-A3B-Instruct-2507 nebius:google/gemma-3-27b-it --n 40 -k 2
 
-A target is preset:model[@strength]; @low/@high adds Glimmer's "Reasoning strength: <level>" system line.
+A target is preset:model[@strength][+suffix]. @low/@high adds Glimmer's "Reasoning strength: <level>" system line;
++batch / +efficient appends that control prompt for this target only, so one run can hold base, prompted and trained
+settings side by side (local:glimmer@low+batch). --seeds 2-9 draws the items of several seeds in one run.
 Peers are for comparison only: their outputs are never training data.
 """
 from __future__ import annotations
@@ -40,8 +42,37 @@ FAMILIES = {"shell": shell, "toolargs": toolargs, "precise": precise, "shellagen
 
 def parse_target(t: str):
     preset, _, rest = t.partition(":")
-    model, _, strength = rest.partition("@")
+    model, _, strength = rest.partition("+")[0].partition("@")
     return preset, model, strength or None
+
+
+def target_suffix(t: str) -> str | None:
+    """The control prompt named after '+' in a target (local:glimmer@low+batch -> 'batch'), or None."""
+    name = t.partition(":")[2].partition("+")[2]
+    if name and name not in SUFFIXES:
+        raise SystemExit(f"unknown suffix +{name} in {t}: use one of {', '.join(SUFFIXES)}")
+    return name or None
+
+
+def parse_seeds(spec: str) -> list[int]:
+    """'2-9' -> [2..9]; '2,5,7' -> [2, 5, 7]; '3' -> [3]."""
+    out: list[int] = []
+    for part in spec.split(","):
+        lo, dash, hi = part.strip().partition("-")
+        out += list(range(int(lo), int(hi) + 1)) if dash else [int(lo)]
+    return out
+
+
+def stop_on_interrupt(note: str = "finished work is saved; run the same command with --resume") -> None:
+    """Ctrl-C (or SIGTERM) ends the process at once. Without this, a thread pool's shutdown keeps running every queued
+    request after Ctrl-C, unsaved, for hours. Saved rows are flushed as they finish, so nothing finished is lost."""
+    import signal
+
+    def _stop(signum, frame):
+        print(f"\ninterrupted ({signal.Signals(signum).name}): {note}", flush=True)
+        os._exit(130)
+    signal.signal(signal.SIGINT, _stop)
+    signal.signal(signal.SIGTERM, _stop)
 
 
 def main() -> int:
@@ -51,6 +82,8 @@ def main() -> int:
     ap.add_argument("--n", type=int, default=40)
     ap.add_argument("-k", type=int, default=1)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seeds", help="several item seeds in one run, e.g. 2-9 or 2,3,5 (--n items per family per seed); "
+                    "overrides --seed")
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--max-tokens", type=int, default=8192, help="thinking models need room; cut-offs show as 'no command' (length)")
     ap.add_argument("--max-turns", type=int, default=8, help="turns for multi-step families. The budget is never shown to "
@@ -72,13 +105,19 @@ def main() -> int:
     ap.add_argument("--max-consecutive-errors", type=int, default=25, help="stop early when this many API errors come in "
                     "a row (the server is gone); what finished is kept for --resume")
     a = ap.parse_args()
+    stop_on_interrupt()
     require_local_url(a.targets)
+    per_target = {t: target_suffix(t) for t in a.targets}
+    if a.system_suffix and any(per_target.values()):
+        raise SystemExit("give the control prompt either per target (+name) or with --system-suffix, not both")
     fams = [f for f in a.families.split(",") if f]
+    seeds = parse_seeds(a.seeds) if a.seeds else [a.seed]
     items = []
     for f in fams:
         gen = FAMILIES[f].generate
         nn = 4 if a.dry_run else a.n
-        items += gen(nn, a.seed, a.scale) if hasattr(FAMILIES[f], "agent_loop") else gen(nn, a.seed)
+        for sd in seeds:
+            items += gen(nn, sd, a.scale) if hasattr(FAMILIES[f], "agent_loop") else gen(nn, sd)
     keep_reasoning = not a.drop_reasoning
     suffix = SUFFIXES.get(a.system_suffix or "", a.system_suffix or "")
     k = 1 if a.dry_run else a.k
@@ -96,8 +135,9 @@ def main() -> int:
     def one(job):
         t, preset, model, strength, key, it, s = job
         msgs = [dict(m) for m in it["messages"]]
-        if suffix and msgs[0]["role"] == "system":
-            msgs[0]["content"] += "\n" + suffix
+        sfx = SUFFIXES[per_target[t]] if per_target[t] else suffix
+        if sfx and msgs[0]["role"] == "system":
+            msgs[0]["content"] += "\n" + sfx
         if strength:
             if msgs[0]["role"] == "system":
                 msgs[0]["content"] += f"\nReasoning strength: {strength}"
@@ -201,7 +241,8 @@ def main() -> int:
     agent_note = (f"; max turns {a.max_turns}; reasoning {'dropped' if a.drop_reasoning else 'kept'}; scale {a.scale}"
                   + (f"; system suffix {a.system_suffix[:40]!r}" if a.system_suffix else "")
                   if any(hasattr(FAMILIES[f], "agent_loop") for f in fams) else "")
-    L = ["# Weakness scan", "", f"families {fams}; {len(items) // max(len(fams), 1)} items each; k={k}; seed {a.seed}{agent_note}", "",
+    seed_note = f"seeds {a.seeds}" if a.seeds else f"seed {a.seed}"
+    L = ["# Weakness scan", "", f"families {fams}; {len(items) // max(len(fams), 1)} items each; k={k}; {seed_note}{agent_note}", "",
          "| Family | " + " | ".join(t.split(":", 1)[1] for t in targets) + " |", "|---|" + "---|" * len(targets)]
     for f in fams:
         L.append(f"| {f} | " + " | ".join(f"{sum(res[t][f]) / max(len(res[t][f]), 1):.1%}" for t in targets) + " |")

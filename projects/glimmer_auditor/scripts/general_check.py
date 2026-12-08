@@ -120,10 +120,16 @@ def with_strength(messages: list[dict], strength: str | None) -> list[dict]:
     return msgs
 
 
-def run(items: list[dict], targets: list[str], call, k: int = 1, workers: int = 8, log=print, sink=None) -> list[dict]:
+class Stopped(RuntimeError):
+    """Too many API errors in a row: the server is gone (or the connection is). What finished is in the sink."""
+
+
+def run(items: list[dict], targets: list[str], call, k: int = 1, workers: int = 8, log=print, sink=None,
+        done: set | None = None, max_consecutive_errors: int = 0) -> list[dict]:
     """call(target, messages, sample) -> (text, finish_reason, completion_tokens, error). Returns one row per answer;
-    sink(row), if given, gets each row as soon as it is scored (so an interrupted run keeps what it has)."""
-    jobs = [(t, it, s) for t in targets for it in items for s in range(k)]
+    sink(row), if given, gets each row as soon as it is scored (so an interrupted run keeps what it has). `done` holds
+    (target, id, sample) keys to skip; after `max_consecutive_errors` API errors in a row (0: never) it raises Stopped."""
+    jobs = [(t, it, s) for t in targets for it in items for s in range(k) if (t, it["id"], s) not in (done or set())]
     rows = []
 
     def one(job):
@@ -134,8 +140,10 @@ def run(items: list[dict], targets: list[str], call, k: int = 1, workers: int = 
         row["text"] = (text or "")[-1500:]
         return row
 
+    consecutive = 0
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        for n, f in enumerate(as_completed([ex.submit(one, j) for j in jobs]), 1):
+        futs = [ex.submit(one, j) for j in jobs]
+        for n, f in enumerate(as_completed(futs), 1):
             r = f.result()
             rows.append(r)
             if sink:
@@ -143,6 +151,11 @@ def run(items: list[dict], targets: list[str], call, k: int = 1, workers: int = 
             log(f"[{n}/{len(jobs)}] {r['target'].split(':', 1)[-1]} {r['id']} #{r['sample']}: "
                 f"{'ok' if r['ok'] else 'X'}{' ' + r['error'][:80] if r['error'] else ''}"
                 f"{' (cut off)' if r['finish'] == 'length' else ''}")
+            consecutive = consecutive + 1 if r["error"] else 0
+            if max_consecutive_errors and consecutive >= max_consecutive_errors:
+                for ff in futs:
+                    ff.cancel()
+                raise Stopped(f"{consecutive} API errors in a row (last: {str(r['error'])[:120]})")
     return rows
 
 
@@ -176,6 +189,18 @@ def summarize(rows: list[dict], targets: list[str]) -> tuple[str, dict]:
     return "\n".join(L).replace("| nan% |", "| - |"), out
 
 
+def stop_on_interrupt(note: str = "finished work is saved; run the same command with --resume") -> None:
+    """Ctrl-C (or SIGTERM) ends the process at once. Without this, a thread pool's shutdown keeps running every queued
+    request after Ctrl-C, unsaved, for hours. Saved rows are flushed as they finish, so nothing finished is lost."""
+    import signal
+
+    def _stop(signum, frame):
+        print(f"\ninterrupted ({signal.Signals(signum).name}): {note}", flush=True)
+        os._exit(130)
+    signal.signal(signal.SIGINT, _stop)
+    signal.signal(signal.SIGTERM, _stop)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--targets", nargs="+", required=True)
@@ -187,9 +212,14 @@ def main() -> int:
     ap.add_argument("--max-tokens", type=int, default=16384, help="high reasoning on math needs room; cut-offs are reported")
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--resume", action="store_true", help="keep the answers already saved in --out/samples.partial.jsonl "
+                    "(API errors are asked again)")
+    ap.add_argument("--max-consecutive-errors", type=int, default=25, help="stop early when this many API errors come "
+                    "in a row (the server or the connection is gone); what finished is kept for --resume")
     ap.add_argument("--report-only", action="store_true", help="no API calls: summarize the rows already saved in --out "
                     "(samples.jsonl, or samples.partial.jsonl from an interrupted run)")
     a = ap.parse_args()
+    stop_on_interrupt()
     if a.report_only:
         src = next((Path(a.out) / f for f in ("samples.jsonl", "samples.partial.jsonl") if (Path(a.out) / f).exists()), None)
         if not src:
@@ -214,11 +244,30 @@ def main() -> int:
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    with (out / "samples.partial.jsonl").open("w") as part:
+    partial = out / "samples.partial.jsonl"
+    kept = []
+    if a.resume and partial.exists():
+        wanted = {(t, it["id"], s) for t in a.targets for it in items for s in range(a.k)}
+        for ln in partial.open():
+            if ln.strip():
+                r = json.loads(ln)
+                if not r.get("error") and (r["target"], r["id"], r["sample"]) in wanted:
+                    kept.append(r)
+        print(f"resume: {len(kept)} answers already saved, {len(wanted) - len(kept)} to ask")
+    with partial.open("w") as part:
         def sink(r):
             part.write(json.dumps(r, ensure_ascii=False) + "\n")
             part.flush()
-        rows = run(items, a.targets, call, a.k, a.workers, sink=sink)
+        for r in kept:
+            sink(r)
+        try:
+            rows = kept + run(items, a.targets, call, a.k, a.workers, sink=sink,
+                              done={(r["target"], r["id"], r["sample"]) for r in kept},
+                              max_consecutive_errors=a.max_consecutive_errors)
+        except Stopped as e:
+            print(f"\nSTOPPED: {e}. The server is probably down or the connection dropped: run the same command "
+                  f"with --resume once it is back.")
+            return 2
     table, js = summarize(rows, a.targets)
     with (out / "samples.jsonl").open("w") as fh:
         for r in rows:
