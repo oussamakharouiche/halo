@@ -112,6 +112,10 @@ result:
     - {label: "acc@8 % against base low + batch prompt, sqlagent", baseline: 89, value: 96}
     - {label: "acc@8 % against base low + batch prompt, shellhard", baseline: 38, value: 44}
     - {label: "acc@8 % against base low + batch prompt, sqlhard", baseline: 35, value: 55}
+    - {label: "output tokens per task against base low + batch prompt, shellagent", baseline: 716, value: 616}
+    - {label: "output tokens per task against base low + batch prompt, sqlagent", baseline: 653, value: 470}
+    - {label: "output tokens per task against base low + batch prompt, shellhard", baseline: 3866, value: 3856}
+    - {label: "output tokens per task against base low + batch prompt, sqlhard", baseline: 1765, value: 1542}
     - {label: "wrong answers %, both at low reasoning (regression), shellagent", baseline: 2, value: 3}
     - {label: "wrong answers %, both at low reasoning (regression), sqlagent", baseline: 4, value: 4}
     - {label: "wrong answers %, both at low reasoning (regression), shellhard", baseline: 21, value: 32}

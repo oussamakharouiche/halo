@@ -186,7 +186,7 @@ configs:
 # Glimmer agent tasks: four exact-scored shell and SQL families
 
 The task families behind [glimmer-30b-agent-efficiency-lora](https://huggingface.co/halo-tool-agents/glimmer-30b-agent-efficiency-lora)
-(team Glimmer Auditor, White Circle Halo competition, track ft-meta). Every question asks an agent to investigate a
+(team Glimmer Auditor, White Circle Halo competition, track ft-meta; the model was trained with Halo). Every question asks an agent to investigate a
 generated world through one read-only tool and answer in `\\boxed{{}}`; the answer is computed in Python and scored
 exactly (only formatting is forgiven). This repo is a frozen snapshot of the exact items our reported runs used.
 The generators (`probe/*.py` in our Halo fork) remain the benchmark: any new seed gives fresh, unseen worlds.

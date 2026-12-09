@@ -67,16 +67,16 @@ def load_prompts(n_math: int, n_chat: int, seed: int) -> tuple[list[dict], int]:
     from datasets import load_dataset
 
     rng = random.Random(seed)
-    math = list(load_dataset("openai/gsm8k", "main", split="train"))
+    math = list(load_dataset("openai/gsm8k", "main", split="train", revision="740312add88f781978c0658806c59bc2815b9866"))
     rng.shuffle(math)
-    chat_rows = [r for r in load_dataset("OpenAssistant/oasst1", split="train")
+    chat_rows = [r for r in load_dataset("OpenAssistant/oasst1", split="train", revision="fdf72ae0827c1cda404aff25b6603abec9e3399b")
                  if r["parent_id"] is None and r["role"] == "prompter" and r["lang"] == "en"
                  and 20 <= len(r["text"]) <= 2000]
     rng.shuffle(chat_rows)
     banned = set()
-    for r in load_dataset("HuggingFaceH4/MATH-500", split="test"):
+    for r in load_dataset("HuggingFaceH4/MATH-500", split="test", revision="6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be"):
         banned |= ngrams(r["problem"])
-    for r in load_dataset("google/IFEval", split="train"):
+    for r in load_dataset("google/IFEval", split="train", revision="966cd89545d6b6acfd7638bc708b98261ca58e84"):
         banned |= ngrams(r["prompt"])
     prompts = [{"source": "gsm8k-train", "id": f"gsm8k/{i}", "content": r["question"], "answer": gsm8k_answer(r["answer"])}
                for i, r in enumerate(math[: int(n_math * 1.3)])]

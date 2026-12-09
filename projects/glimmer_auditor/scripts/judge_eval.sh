@@ -17,6 +17,7 @@
 # The general-skills check (MATH-500, IFEval) needs the Python packages `datasets` and `lm-eval[ifeval]`; when they
 # are not installed it is skipped with a WARNING and the agent tasks still run.
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1   # keep the checkout clean: nothing is written inside the repository
 
 MODE="${1:-final}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"          # projects/glimmer_auditor

@@ -90,13 +90,13 @@ def load_items(sets: list[str], n: int, seed: int) -> list[dict]:
 
     items = []
     if "math" in sets:
-        rows = [r for r in load_dataset("HuggingFaceH4/MATH-500", split="test") if NUM.match(str(r["answer"]).strip())]
+        rows = [r for r in load_dataset("HuggingFaceH4/MATH-500", split="test", revision="6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be") if NUM.match(str(r["answer"]).strip())]
         random.Random(seed).shuffle(rows)
         for r in rows[:n]:
             items.append({"set": "math", "id": f"math/{r.get('unique_id', len(items))}", "answer": str(r["answer"]).strip(),
                           "messages": [{"role": "user", "content": r["problem"] + MATH_SUFFIX}]})
     if "ifeval" in sets:
-        rows = list(load_dataset("google/IFEval", split="train"))
+        rows = list(load_dataset("google/IFEval", split="train", revision="966cd89545d6b6acfd7638bc708b98261ca58e84"))
         random.Random(seed).shuffle(rows)
         for r in rows[:n]:
             items.append({"set": "ifeval", "id": f"ifeval/{r['key']}", "doc": dict(r),
