@@ -92,7 +92,13 @@ python scripts/wc_reward.py audit-report --scores data/wc-audit/scored.jsonl
 
 ## 6. Release and demo
 
+The task families are published as a frozen snapshot of the exact items every reported run used
+(`halo-tool-agents/glimmer-agent-tasks`: held-out seeds 2-9 at scales 1 and 4, dev seeds 10-11 and 12-13, 1,200
+questions with their worlds). `verify` regenerates every item from `probe/` and compares it with the snapshot.
+
 ```
+python scripts/export_tasks.py build && python scripts/export_tasks.py verify --runs runs
+python scripts/export_tasks.py upload          # private; add --public at submission
 python scripts/lovable_export.py --out export/lovable
 python scripts/hf_release.py fetch && python scripts/hf_release.py cards && python scripts/hf_release.py check
 python scripts/hf_release.py upload            # private; add --public at submission

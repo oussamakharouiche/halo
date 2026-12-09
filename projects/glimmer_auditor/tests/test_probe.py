@@ -1559,3 +1559,16 @@ def test_hf_release_cards_name_the_org_and_base():
     from scripts import hf_release as h
     assert h.REPO_FINAL.startswith("halo-tool-agents/") and "meta-models/Muse-Glimmer-30B" in \
         h.MODEL_CARD.format(base=h.BASE, repo=h.REPO_FINAL)
+
+
+def test_export_tasks_snapshot_matches_the_generators(tmp_path, monkeypatch):
+    """update46: the published task snapshot is exactly what the generators make, and verify says so."""
+    import json
+    from scripts import export_tasks as et
+    assert et.world_id("shellagent/2/0/count_live_logs/x4") == "shellagent/2/0/x4"
+    monkeypatch.setattr(et, "SPLITS", {"dev-12-13": (range(12, 13), (1,))})
+    man = et.build(tmp_path)
+    rows = [json.loads(l) for l in (tmp_path / "dev-12-13" / "items.jsonl").open()]
+    assert len(rows) == 4 * et.N_PER_SEED and {r["family"] for r in rows} == set(et.FAMILIES)
+    assert all((tmp_path / "dev-12-13" / f"{f}.tar.gz").exists() for f in et.FAMILIES)
+    assert man["worlds"] and et.verify(tmp_path, None) == 0
