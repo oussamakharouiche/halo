@@ -99,6 +99,8 @@ tags: [lora, agent, grpo, halo]
 ---
 # Glimmer agent-efficiency candidates (not the final model)
 
+Made for the White Circle Halo competition (track ft-meta, team Glimmer Auditor); these adapters were trained with Halo.
+
 The other Stage B adapters, kept for the record. Selection used pre-registered rules on fresh dev seeds 12-13; the
 final model is `{final}`.
 
@@ -116,6 +118,8 @@ license: apache-2.0
 tags: [agent, evaluation, halo, white-circle]
 ---
 # Glimmer agent-efficiency results
+
+Made for the White Circle Halo competition (track ft-meta, team Glimmer Auditor); the reports of a model trained with Halo.
 
 Reports behind `{final}`: the held-out report (seeds 2-9), the dev reports and reasoning-dial / peer comparison
 (seeds 12-13), the White Circle audit, and the export behind the Lovable demo (dev episodes only). Episodes are

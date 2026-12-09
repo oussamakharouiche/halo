@@ -63,6 +63,8 @@ configs:
 ---
 # Training data of glimmer-30b-agent-efficiency-lora (rft-r2)
 
+Made for the White Circle Halo competition (track ft-meta, team Glimmer Auditor): the training data of a model trained with Halo.
+
 The full SFT dataset of [halo-tool-agents/glimmer-30b-agent-efficiency-lora](https://huggingface.co/{org}/glimmer-30b-agent-efficiency-lora),
 in Halo's chat format (`messages`, with the model's reasoning and tool calls), trained with
 `configs/sft-glimmer-agent-lora.yaml` from our Halo fork.

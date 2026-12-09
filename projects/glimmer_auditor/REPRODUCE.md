@@ -14,13 +14,15 @@ python -m pytest tests/test_probe.py -q
 ```
 `LOCAL_BASE_URL` is the address `modal deploy serve/modal_vllm_glimmer.py` prints, plus `/v1`.
 
-## 1. Evaluate the released adapter (judges: this is the only step needed)
+## 1. Evaluate the released adapter
 
 On one GPU node with vLLM, from the repository root, with no tokens:
 
 ```
 bash projects/glimmer_auditor/scripts/judge_eval.sh          # downloads the public adapter, serves, scores, reports
 ```
+
+Outputs go to `$JUDGE_OUT` (default `/tmp/glimmer_auditor_eval`), outside the repository; the report is `$JUDGE_OUT/final/report-rft-r2.md` (`quick`: `$JUDGE_OUT/quick/`). The general-skills job (MATH-500, IFEval) needs `datasets` and `lm-eval[ifeval]`; without them it is skipped with a warning and those two points are not reproduced.
 
 Or step by step on Modal:
 
