@@ -53,4 +53,4 @@ Four synthetic task families with read-only shell and SQL tools and one tool sch
 
 ## Acknowledgment
 
-- Rules read and accepted by: TODO
+- Rules read and accepted by: @ritvik412 — 2026-12-09

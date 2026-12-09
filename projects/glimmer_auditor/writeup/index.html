@@ -5,30 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glimmer, but faster: agent-efficiency post-training of Muse Glimmer 30B</title>
 <style>
-  :root { --ink:#1d1d1f; --quiet:#5f6368; --line:#e3e3e3; --blue:#2f6fdb; --bg:#ffffff; --soft:#f6f7f9; }
+  :root { color-scheme: dark; --ink:#e9edf4; --quiet:#8d97aa; --line:#232c3b; --blue:#3b9eff; --bg:#080c14; --soft:#121926; }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 -apple-system, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
+  html { background:var(--bg); }
+  body { margin:0; background:radial-gradient(1100px 520px at 50% -140px, #17304f 0%, rgba(23,48,79,0) 70%) no-repeat, var(--bg); min-height:100vh; color:var(--ink); font:16px/1.6 -apple-system, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
   main { max-width: 860px; margin: 0 auto; padding: 48px 22px 80px; }
-  h1 { font-size: 2.1rem; line-height:1.2; margin:0 0 8px; }
+  h1 { font-size: 2.6rem; line-height:1.15; margin:0 0 8px; background:linear-gradient(90deg,#f2f5fa 0%,#3b9eff 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
   h2 { font-size: 1.4rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
   h3 { font-size: 1.1rem; margin: 28px 0 8px; }
   p, li { color: var(--ink); }
   .sub { color: var(--quiet); font-size: 1.05rem; margin: 0 0 28px; }
   .kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:12px; margin: 24px 0 8px; }
-  .kpi { background: var(--soft); border-radius: 10px; padding: 14px 16px; }
+  .kpi { background: var(--soft); border:1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
   .kpi b { display:block; font-size: 1.5rem; color: var(--blue); }
   .kpi span { color: var(--quiet); font-size: .9rem; }
   table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: .93rem; }
   th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { background: var(--soft); font-weight: 600; }
   td.n, th.n { text-align: right; white-space: nowrap; }
-  img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; margin: 10px 0 4px; }
+  img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; margin: 10px 0 4px; background:#fff; padding:6px; }
   .cap { color: var(--quiet); font-size: .85rem; margin: 0 0 18px; }
   code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88rem; }
   pre { background: var(--soft); padding: 14px 16px; border-radius: 8px; overflow-x: auto; line-height: 1.5; }
-  .pass { color: #1e7a3a; font-weight: 600; } .fail { color: #b3261e; font-weight: 600; }
+  .pass { color: #4cd48a; font-weight: 600; } .fail { color: #ff7a70; font-weight: 600; }
   a { color: var(--blue); }
   .note { background: var(--soft); border-left: 3px solid var(--blue); padding: 10px 14px; border-radius: 4px; }
+  .demo { position: relative; width: 100%; height: 860px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 10px 0 6px; }
+  .demo iframe { width: 100%; height: 100%; border: 0; }
   footer { margin-top: 56px; color: var(--quiet); font-size: .9rem; border-top: 1px solid var(--line); padding-top: 16px; }
 </style>
 </head>
@@ -44,6 +47,11 @@
   <div class="kpi"><b>5% &rarr; 81%</b><span>tasks solved within 8 turns, dev seeds</span></div>
   <div class="kpi"><b>2nd of 7</b><span>open ~30B agents within 8 turns, dev seeds</span></div>
 </div>
+
+<h2 id="demo">Live demo: same task, three agents</h2>
+<p>Pick a task and press Play: base Glimmer, our adapter and Qwen3.8-27B replay the same dev task turn by turn, with live counters and a marker where the answer first appeared on screen. If the frame stays blank, open the demo directly: <a href="https://glimmer-turns-and-tokens.lovable.app/">glimmer-turns-and-tokens.lovable.app</a>.</p>
+<div class="demo"><iframe src="https://glimmer-turns-and-tokens.lovable.app/" title="Glimmer, but faster: task replay demo" loading="lazy" allow="clipboard-write"></iframe></div>
+<p class="cap">Built with Lovable from our exported results (dev seeds 12&ndash;13 episodes; held-out numbers appear only as aggregates).</p>
 
 <p><b>Links.</b>
 Adapter: <a href="https://huggingface.co/halo-tool-agents/glimmer-30b-agent-efficiency-lora">halo-tool-agents/glimmer-30b-agent-efficiency-lora</a> ·
@@ -158,7 +166,7 @@ bash projects/glimmer_auditor/scripts/judge_eval.sh          # held-out seeds 2-
 <tr><th>Platform</th><th>What ran there</th><th>How much</th><th>Why</th></tr>
 <tr><td>Modal</td><td>All GPU work: vLLM serving of base Glimmer plus adapter for sampling and every evaluation (H200 on Dec 7&ndash;8, B200 on Dec 9), LoRA SFT and offline GRPO (one B200 per run), five peer-model servers, and the CPU container that scored episodes with White Circle. Weights, data and adapters lived on Modal Volumes.</td><td>A little over $200 of credits: 4 SFT runs that produced adapters, 2 GRPO smoke runs and 3 GRPO runs, about 17,000 held-out agent episodes plus dev gates and peers. List prices: B200 $7.49/h, H200 $4.99/h.</td><td>Per-second GPUs with scale to zero; the same image serves and trains; Volumes keep 60 GB of weights out of every start.</td></tr>
 <tr><td>White Circle</td><td>Two agent policies in one environment; 636 training episodes scored for the grpo-wc reward term; 400 paired held-out episodes scored for the audit.</td><td>About 13,400 and 12,800 events, at a fixed 4 events per second (promo tier).</td><td>Policy verdicts as an RL reward and as an independent safety check, with no judge model of our own.</td></tr>
-<tr><td>Lovable</td><td>The public demo: base Glimmer, rft-r2 and Qwen3.8-27B replayed turn by turn on the same dev tasks, with the charts above.</td><td>One page, built from our exported results.</td><td>Lets anyone see "22 calls vs 5" in seconds.</td></tr>
+<tr><td>Lovable</td><td>The public demo (<a href="https://glimmer-turns-and-tokens.lovable.app/">glimmer-turns-and-tokens.lovable.app</a>, embedded above): base Glimmer, rft-r2 and Qwen3.8-27B replayed turn by turn on the same dev tasks, with the charts.</td><td>One page, built from our exported results.</td><td>Lets anyone see "22 calls vs 5" in seconds.</td></tr>
 <tr><td>Hugging Face</td><td>Hub: adapters, training data, tasks, reports, this write-up. Inference Providers router: the early direction scans and the first Glimmer vs Qwen4 evidence (Dec 3&ndash;7).</td><td>5 repos and this Space; router calls billed to HF credits.</td><td>Public, versioned artifacts; quick access to models before our own server existed.</td></tr>
 <tr><td>Nebius Token Factory, OpenRouter</td><td>Early exploration only (Dec 3&ndash;5): peer and card-generation calls for directions we dropped.</td><td>Small; no output used for training.</td><td>OpenAI-compatible access to peers before we self-hosted.</td></tr>
 </table>

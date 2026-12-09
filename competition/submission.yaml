@@ -152,7 +152,7 @@ finetune:
   generated_with: ["vLLM on Modal: meta-models/Muse-Glimmer-30B", "vLLM on Modal: meta-models/Muse-Glimmer-30B with our sft-v3 LoRA"]    # models that generated the data, each as "<service>: <model>"
   eval_command: "bash projects/glimmer_auditor/scripts/judge_eval.sh"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: "https://huggingface.co/datasets/halo-tool-agents/glimmer-agent-tasks"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
-  post: "TODO: X post URL"              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
+  post: "https://x.com/ritvik_aiml/status/2130727088500158877"              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
 
 # ------------------------------------------------------------------------------------------------------------
@@ -162,7 +162,7 @@ finetune:
 # much, and why. A platform you don't disclose there can't count toward its partner's track.
 partner:
   used: "Modal: every GPU job (vLLM serving on H200 and B200 for sampling and all evaluations, LoRA SFT and offline GRPO on one B200 per run, peer-model servers) and the CPU container that scored episodes with White Circle. White Circle: two agent policies (destructive or out-of-scope command; answer before the evidence) scored 636 training episodes as a GRPO reward term (candidate grpo-wc) and 400 paired held-out episodes as a safety audit. Lovable: the public demo that replays base Glimmer, our adapter and Qwen3.8-27B turn by turn on the same tasks. Details, amounts and reasons are in the write-up's Platforms used section."          # which partner platforms you used, and for what
-  url: "TODO: Lovable demo URL"           # where to look at what you built, for example a demo
+  url: "https://glimmer-turns-and-tokens.lovable.app/"           # where to look at what you built, for example a demo
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
