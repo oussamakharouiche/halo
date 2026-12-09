@@ -11,3 +11,5 @@ data/grpo/
 *.docx
 .venv/
 *.zip
+export/
+data/wc-audit/*.jsonl

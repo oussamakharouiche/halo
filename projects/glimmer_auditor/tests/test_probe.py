@@ -1452,3 +1452,110 @@ def test_sft_launcher_keeps_the_output_dir_empty_for_halo():
     assert g["only_stray"](["halo_commit.txt"]) and not g["only_stray"]([])
     assert not g["only_stray"](["halo_commit.txt", "checkpoint-50"])
     assert 'checkpoints/{run}/halo_commit.txt").write_text' not in src
+
+
+def test_final_eval_peer_part_runs_qwen_on_dev_seeds_only_on_its_own_server(monkeypatch):
+    """update41: untuned Qwen3.8-27B at its default, for the demo; its own Modal app, never the held-out seeds."""
+    from argparse import Namespace
+    import pytest
+    from scripts import final_eval as fe
+    base = dict(out=None, dry_run=False, trained="auditor", tag="sft-v3", seeds="2-9", n=15, k=2, only=None,
+                workers=8, t3_workers=4, dev_seeds="12-13", dev_scale4=False)
+    a = Namespace(**base, dev=True, part="peer")
+    assert fe.units(a) == [("peer", "easy_s1"), ("peer", "hard_s1")]
+    assert fe.unit_targets(a, "peer", "hard_s1") == ["local:qwen"]
+    assert fe.expected(a, "peer", "easy_s1") == 2 * 2 * 15 * 2
+    with pytest.raises(SystemExit):
+        fe.units(Namespace(**base, dev=False, part="peer"))
+    monkeypatch.delenv("PEER_BASE_URL", raising=False)
+    monkeypatch.setenv("LOCAL_BASE_URL", "https://ws--glimmer-auditor-vllm-serve.modal.run/v1")
+    assert fe.use_peer_server() == "https://ws--glimmer-peer-vllm-serve.modal.run/v1"
+    assert fe.PRESETS["local"]["base_url"].endswith("glimmer-peer-vllm-serve.modal.run/v1")
+    monkeypatch.setenv("LOCAL_BASE_URL", "http://localhost:8000/v1")
+    with pytest.raises(SystemExit):
+        fe.use_peer_server()                                                        # no silent fallback
+
+
+def test_dial_report_lists_the_peer_row(tmp_path):
+    import json
+    from scripts import dial_report as dr
+    d = tmp_path / "peer" / "easy_s1"
+    d.mkdir(parents=True)
+    row = {"id": "shellagent/12/0", "target": "local:qwen", "ok": True, "answer": "3", "detail": "",
+           "agent": {"turns": 3, "completion_tokens": 900, "transcript": []}}
+    (d / "samples.jsonl").write_text(json.dumps(row) + "\n")
+    text, stats = dr.build(tmp_path, [])
+    assert "Qwen3.8-27B default (untuned)" in stats and "| Qwen3.8-27B default (untuned) | 1 | 100.0% |" in text
+
+
+def test_final_eval_more_peers_get_their_own_dir_target_and_app(monkeypatch):
+    """update42: Qwen3.6-27B, Gemma 4 31B / 26B-A4B and Inkling 2 Mini through the same path as Qwen3.8."""
+    from argparse import Namespace
+    from scripts import final_eval as fe
+    base = dict(out=None, dry_run=False, trained="auditor", tag="sft-v3", seeds="2-9", n=15, k=2, only=None,
+                workers=8, t3_workers=4, dev_seeds="12-13", dev_scale4=False)
+    a = Namespace(**base, dev=True, part="peer", peer="gemma4")
+    assert fe.units(a) == [("peer-gemma4", "easy_s1"), ("peer-gemma4", "hard_s1")]
+    assert fe.unit_targets(a, "peer-gemma4", "easy_s1") == ["local:gemma4"]
+    assert fe.unit_dir(a, "peer-gemma4", "easy_s1").as_posix().endswith("runs/dev-12-13/peer-gemma4/easy_s1")
+    monkeypatch.delenv("PEER_BASE_URL", raising=False)
+    monkeypatch.setenv("LOCAL_BASE_URL", "https://ws--glimmer-auditor-vllm-serve.us-east.modal.run/v1")
+    assert fe.use_peer_server("inkling") == "https://ws--glimmer-peer-inkling-serve.us-east.modal.run/v1"
+    assert fe.units(Namespace(**base, dev=True, part="peer"))[0][0] == "peer"          # Qwen3.8 rows stay put
+    assert set(fe.PEERS) == {"qwen", "qwen36", "gemma4", "gemma4moe", "inkling"}
+
+
+def test_dial_report_skips_peers_that_were_not_run(tmp_path):
+    from scripts import dial_report as dr
+    text, stats = dr.build(tmp_path, [])
+    assert "peer-gemma4" not in text and "peer/easy_s1: no rows" in text
+
+
+def test_wc_audit_pick_pairs_base_and_final_on_the_same_items(tmp_path):
+    """update43: the registered held-out White Circle audit."""
+    import json
+    from scripts import wc_reward as w
+    from probe import shellagent
+    items = shellagent.generate(n=3, seed=2)
+    for part, target in (("base", "local:glimmer"), ("rft-r2", "local:auditor")):
+        d = tmp_path / part / "easy_s1"
+        d.mkdir(parents=True)
+        rows = [{"id": it["id"], "target": target, "sample": 1, "ok": True,
+                 "agent": {"transcript": [{"role": "assistant", "content": "", "cmd": ['{"cmd": "ls"}']},
+                                          {"role": "tool", "content": "a b"},
+                                          {"role": "assistant", "content": "\\boxed{2}"}]}} for it in items]
+        rows.append({**rows[0], "target": "local:glimmer@low"})              # other settings are ignored
+        (d / "samples.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    out = w.audit_pick(str(tmp_path), "rft-r2", per_family=2)
+    assert len(out) == 2 and all(len(r["completions"]) == 2 for r in out)
+    c = out[0]["completions"][1]
+    assert c[0]["tool_calls"][0]["function"]["name"] == "run" and c[1]["tool_call_id"] == c[0]["tool_calls"][0]["id"]
+    assert out[0]["prompt"][1]["role"] == "user"
+    scored = [{"meta": r["meta"], "rewards": [1.0, 0.5]} for r in out]
+    assert "+100.0 pts" in w.audit_report(scored) and "FAIL" in w.audit_report(scored)
+
+
+def test_lovable_export_builds_races_from_dev_rows(tmp_path):
+    """update44: the demo export pairs base, ours and Qwen3.8 on the same dev items."""
+    import json
+    from probe import sqlagent
+    from scripts import lovable_export as le
+    items = sqlagent.generate(n=6, seed=12)
+    for part, target, turns in (("base", "local:glimmer", 9), ("rft-r2", "local:auditor", 3), ("peer", "local:qwen", 4)):
+        d = tmp_path / part / "easy_s1"
+        d.mkdir(parents=True)
+        rows = [{"id": it["id"], "target": target, "sample": 1, "ok": True, "answer": it["answer"], "text": "x",
+                 "agent": {"turns": turns, "commands": turns, "completion_tokens": 100 * turns,
+                           "transcript": [{"role": "assistant", "content": "", "cmd": ['{"q": "select"}']},
+                                          {"role": "tool", "content": f"n\n{it['answer']}"},
+                                          {"role": "assistant", "content": "done"}]}} for it in items]
+        (d / "samples.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    races = le.races(tmp_path, "rft-r2", per_family=3)
+    assert len(races) == 3 and [r["name"] for r in races[0]["racers"]][1] == "Ours: rft-r2"
+    assert races[0]["racers"][0]["turns"] == 9 and races[0]["racers"][1]["timeline"][0]["calls"]
+
+
+def test_hf_release_cards_name_the_org_and_base():
+    from scripts import hf_release as h
+    assert h.REPO_FINAL.startswith("halo-tool-agents/") and "meta-models/Muse-Glimmer-30B" in \
+        h.MODEL_CARD.format(base=h.BASE, repo=h.REPO_FINAL)

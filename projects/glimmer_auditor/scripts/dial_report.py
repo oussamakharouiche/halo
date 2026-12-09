@@ -34,6 +34,10 @@ FINAL = {"shellagent": 24, "sqlagent": 24, "shellhard": 32, "sqlhard": 32}
 BASE = {"local:glimmer@low": "base low", "local:glimmer@medium": "base medium", "local:glimmer": "base high (default)",
         "local:glimmer@xhigh": "base xhigh", "local:glimmer@low+batch": "base low + batch"}
 BASE_ORDER = list(BASE.values())
+PEER_NAMES = {"qwen": "Qwen3.8-27B", "qwen36": "Qwen3.6-27B", "gemma4": "Gemma 4 31B", "gemma4moe": "Gemma 4 26B-A4B",
+              "inkling": "Inkling 2 Mini"}
+PEER = {f"local:{k}": f"{v} default (untuned)" for k, v in PEER_NAMES.items()}
+PEER_DIRS = ["peer"] + [f"peer-{k}" for k in PEER_NAMES if k != "qwen"]
 JOBS = ("easy_s1", "hard_s1")
 
 
@@ -48,11 +52,13 @@ def _rows(path: Path) -> list[dict]:
 def load(root: Path, tags: list[str], trained: str = "auditor") -> tuple[dict, list[str]]:
     """setting -> family -> finished episodes; and notes on missing parts."""
     out, notes = defaultdict(lambda: defaultdict(list)), []
-    labels = [("base", BASE), ("dial", BASE)] + [(t, {f"local:{trained}": f"{t} default",
+    labels = [("base", BASE), ("dial", BASE)] + [(d, PEER) for d in PEER_DIRS] + [(t, {f"local:{trained}": f"{t} default",
                                                        f"local:{trained}@low": f"{t} low"}) for t in tags]
     for part, label in labels:
         for job in JOBS:
             rows = _rows(root / part / job)
+            if not rows and part.startswith("peer-"):
+                continue   # a peer that was not run
             if not rows:
                 notes.append(f"{part}/{job}: no rows")
             for r in rows:
@@ -107,11 +113,12 @@ def family_stats(fam: str, rs: list[dict]) -> dict:
 
 def build(root: Path, tags: list[str], trained: str = "auditor") -> tuple[str, dict]:
     data, notes = load(root, tags, trained)
-    order = [s for s in BASE_ORDER if s in data] + [s for t in tags for s in (f"{t} default", f"{t} low") if s in data]
+    order = [s for s in BASE_ORDER + list(PEER.values()) if s in data] + [s for t in tags for s in (f"{t} default", f"{t} low") if s in data]
     stats = {s: {f: family_stats(f, data[s][f]) for f in FAMILIES if data[s].get(f)} for s in order}
     L = [f"# Glimmer's reasoning dial vs our adapters ({root})", "",
          "Exploratory; dev seeds only. acc@8: right within 8 model turns. Final accuracy: right within 24 turns "
-         "(easy families) or 32 (hard ones). Base high is Glimmer's default level.", ""] + [f"- {n}" for n in notes]
+         "(easy families) or 32 (hard ones). Base high is Glimmer's default level. Qwen's tokens use its own "
+         "tokenizer, so its token column is close to, not exactly, comparable.", ""] + [f"- {n}" for n in notes]
     L += ["", "## 1. The dial", "", "| setting | families | mean acc@8 | mean output tokens / task | " +
           " | ".join(f"{f} acc@8 / final / wrong / tokens" for f in FAMILIES) + " |",
           "|" + "---|" * (4 + len(FAMILIES))]

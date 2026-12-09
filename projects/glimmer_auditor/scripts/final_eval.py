@@ -74,6 +74,32 @@ DEV_BASE = ("base default", "base low", "base low + batch")
 # Exploratory, dev seeds only (registered Dec 8, 23:30 IST in claude/stage-b-2026-12-08.md): the rest of Glimmer's free
 # reasoning dial (low, medium, high = default, xhigh), so the report can place the adapter against every level.
 DIAL_SETTINGS = [("base medium", f"local:{BASE_MODEL}@medium"), ("base xhigh", f"local:{BASE_MODEL}@xhigh")]
+# An untuned open peer at its own default, served by its own app (GLIMMER_PEER=qwen). Dev seeds only, for the demo.
+PEERS = {"qwen": "Qwen3.8-27B", "qwen36": "Qwen3.6-27B", "gemma4": "Gemma 4 31B", "gemma4moe": "Gemma 4 26B-A4B",
+         "inkling": "Inkling 2 Mini"}   # keys = GLIMMER_PEER in serve/modal_vllm_glimmer.py = served model name
+MAIN_APP = "glimmer-auditor-vllm"
+
+
+def peer_app(key: str) -> str:
+    return "glimmer-peer-vllm" if key == "qwen" else f"glimmer-peer-{key}"
+
+
+def peer_part(key: str) -> str:
+    """Rows of the peer live in <root>/peer (Qwen3.8, the first one) or <root>/peer-<key>."""
+    return "peer" if key == "qwen" else f"peer-{key}"
+
+
+def use_peer_server(key: str = "qwen") -> str:
+    """Point local: targets (this process and its jobs) at the peer app's URL, made from the main app's URL."""
+    from auditor.gen import llm
+    app = peer_app(key)
+    url = os.environ.get("PEER_BASE_URL") or os.environ.get("LOCAL_BASE_URL", "").replace(MAIN_APP, app)
+    if app not in url:
+        raise SystemExit(f"cannot make the peer URL: LOCAL_BASE_URL does not name {MAIN_APP}; set PEER_BASE_URL")
+    os.environ["LOCAL_BASE_URL"] = url
+    llm.PRESETS["local"]["base_url"] = url
+    globals()["PRESETS"]["local"]["base_url"] = url
+    return url
 MODES = {  # mode: (seeds, items per family per seed, samples, agent jobs, base settings, general n and seed, tools)
     "final": (None, None, None, list(JOBS), [n for n, _ in BASE_SETTINGS], (250, 0), True),
     "dev": ("10-11", 15, 2, ["easy_s1", "hard_s1"], list(DEV_BASE), (100, 1), False),
@@ -168,10 +194,10 @@ def units(a) -> list[tuple[str, str]]:
     """(part, job) pairs to run: part is "base" or the adapter tag; T3 jobs live in the adapter's part."""
     p = mode_params(a)
     out = []
-    if a.part == "dial":
+    if a.part in ("dial", "peer"):
         if mode_of(a) != "dev":
-            raise SystemExit("--part dial runs on dev seeds only (--dev): the held-out seeds 0-9 never see it")
-        out += [("dial", j) for j in p["jobs"]]
+            raise SystemExit(f"--part {a.part} runs on dev seeds only (--dev): the held-out seeds 0-9 never see it")
+        out += [(a.part if a.part == "dial" else peer_part(getattr(a, "peer", "qwen")), j) for j in p["jobs"]]
     if a.part in ("all", "base"):
         out += [("base", j) for j in p["jobs"]]
     if a.part in ("all", "trained"):
@@ -197,6 +223,8 @@ def unit_targets(a, part: str, job: str) -> list[str]:
         return [t for n, t in BASE_SETTINGS if n in names]
     if part == "dial":
         return [t for _, t in DIAL_SETTINGS]
+    if part.startswith("peer"):
+        return [f"local:{getattr(a, 'peer', 'qwen')}"]
     return [t for _, t in trained_settings(a.trained)]
 
 
@@ -285,6 +313,8 @@ def check(a) -> int:
         print(f"the server answered {code}")
         return 1
     print(f"served models: {', '.join(cards)}")
+    if a.part == "peer":
+        return peer_check(base, key, cards, a.peer)
     missing = [m for m in (BASE_MODEL, a.trained) if m not in cards]
     if missing:
         print(f"MISSING: {', '.join(missing)}. Deploy with the adapter: GLIMMER_ADAPTER=<run> modal deploy "
@@ -307,6 +337,37 @@ def check(a) -> int:
         msg, u = r["choices"][0]["message"], r.get("usage") or {}
         print(f"{m}: {str(msg.get('content') or '').strip()[:80]!r}  ({u.get('completion_tokens')} output tokens)")
     print("both answer: ready for `python scripts/final_eval.py run`")
+    return 0
+
+
+def peer_check(base: str, key: str, cards: dict, peer: str = "qwen") -> int:
+    """The peer must answer AND make a parsed tool call, or every agent episode would fail on the parser."""
+    PEER_MODEL = peer
+    if PEER_MODEL not in cards:
+        print(f"MISSING: {PEER_MODEL}. Deploy with GLIMMER_PEER={peer} modal deploy serve/modal_vllm_glimmer.py")
+        return 1
+    tool = {"type": "function", "function": {"name": "run", "description": "Run a shell command; returns stdout.",
+            "parameters": {"type": "object", "properties": {"cmd": {"type": "string"}}, "required": ["cmd"]}}}
+    r = chat(base, key, {"model": PEER_MODEL, "tools": [tool], "tool_choice": "auto", "max_tokens": 4096,
+                         "temperature": 0, "messages": [{"role": "user", "content":
+                         "How many lines does /etc/hosts have? Use the tool."}]}, timeout=900)
+    if "error" in r:
+        print(f"{PEER_MODEL}: ERROR {r['error'][:200]}")
+        return 1
+    msg, u = r["choices"][0]["message"], r.get("usage") or {}
+    tcs = msg.get("tool_calls") or []
+    args = tcs[0]["function"].get("arguments", "") if tcs else ""
+    try:
+        ok = bool(tcs) and "cmd" in json.loads(args or "{}")
+    except ValueError:
+        ok = False
+    print(f"{PEER_MODEL}: tool call {args[:80]!r}  reasoning {'yes' if msg.get('reasoning_content') or msg.get('reasoning') else 'no'}"
+          f"  ({u.get('completion_tokens')} output tokens)")
+    if not ok:
+        print(f"NO PARSED TOOL CALL. content: {str(msg.get('content') or '')[:200]!r}. Try another parser: "
+              f"PEER_TOOL_PARSER=hermes GLIMMER_PEER={peer} modal deploy serve/modal_vllm_glimmer.py")
+        return 1
+    print("peer makes tool calls: ready for `python scripts/final_eval.py run --dev --part peer ...`")
     return 0
 
 
@@ -342,7 +403,7 @@ def run(a) -> int:
     todo = units(a)
     if not todo:
         raise SystemExit("nothing to run")
-    if any(part not in ("base", "dial") for part, _ in todo):   # base and dial rows need no adapter
+    if any(part not in ("base", "dial") and not part.startswith("peer") for part, _ in todo):   # no adapter needed
         code, cards = served_models()
         ok = adapter_matches((cards.get(a.trained) or {}).get("root"), a.tag)
         if code == 200 and a.trained not in cards:
@@ -422,8 +483,8 @@ def run(a) -> int:
               f"`python scripts/final_eval.py check` (redeploy if it is gone), then run the same command again.")
     if stopped or crashed:
         return 2
-    has_trained = any(part not in ("base", "dial") for part, _ in todo)
-    if any(part == "dial" for part, _ in todo) and not has_trained:
+    has_trained = any(part not in ("base", "dial") and not part.startswith("peer") for part, _ in todo)
+    if any(part == "dial" or part.startswith("peer") for part, _ in todo) and not has_trained:
         print(f"\nall jobs finished. Next: python scripts/dial_report.py --root {root_of(a)} --tags <adapter tags>")
         return 0
     flags = " --dry-run" if dry else " --dev" if mode_of(a) == "dev" else ""
@@ -745,8 +806,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("action", choices=["check", "run", "report"])
     ap.add_argument("--tag", default="sft-v1", help="the adapter's name on the Volume (GLIMMER_ADAPTER); its rows go "
                     "in <root>/<tag>/")
-    ap.add_argument("--part", choices=["all", "base", "trained", "dial"], default="all",
-                    help="dial (dev only, exploratory): base Glimmer at medium and xhigh, for scripts/dial_report.py")
+    ap.add_argument("--part", choices=["all", "base", "trained", "dial", "peer"], default="all",
+                    help="dial (dev only, exploratory): base Glimmer at medium and xhigh, for scripts/dial_report.py; "
+                    "peer (dev only, demo): an untuned open model (--peer) at its default, served by GLIMMER_PEER=<peer>")
+    ap.add_argument("--peer", choices=sorted(PEERS), default="qwen", help="which peer, with --part peer")
     ap.add_argument("--dev", action="store_true", help="the dev gate: fresh seeds 10-11, never the held-out set")
     ap.add_argument("--dev-seeds", default=DEV_SEEDS, help="dev only: fresh dev seeds (10-99), e.g. 12-13; their rows "
                     "go in runs/dev-<seeds> unless --out is given")
@@ -771,6 +834,10 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("--dev and --dry-run are separate modes")
     if not a.dev and (a.dev_scale4 or a.dev_seeds != DEV_SEEDS):
         raise SystemExit("--dev-seeds and --dev-scale4 apply to the dev gate only: add --dev")
+    if a.part == "peer":
+        if a.action == "report":
+            raise SystemExit("peer rows go in scripts/dial_report.py, not the gate report")
+        print(f"peer server: {use_peer_server(a.peer).split('//')[-1].split('.')[0]}")
     return {"check": check, "run": run, "report": report}[a.action](a)
 
 

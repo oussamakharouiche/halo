@@ -40,6 +40,30 @@ HALO_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0"
 GPU = os.environ.get("GLIMMER_GPU", "B200")
 ADAPTER = os.environ.get("GLIMMER_ADAPTER", "")  # a folder name on the adapters Volume, e.g. sft-s42
 MAX_LEN = os.environ.get("GLIMMER_MAX_LEN", "32768")  # 24-turn agent runs keep reasoning and tool output
+# GLIMMER_PEER=<key>: serve an untuned open peer model instead (own app, model name <key>), for the demo comparison
+# only. Its parsers are vLLM's own for that family; nothing of Glimmer's (template, adapters) is used.
+VLLM_EXAMPLES = "https://raw.githubusercontent.com/vllm-project/vllm/main/examples"
+_QWEN = {"reasoning_parser": "qwen3", "tool_parser": "qwen3_coder", "mm": {"image": 0, "video": 0}}
+_GEMMA = {"reasoning_parser": "gemma4", "tool_parser": "gemma4", "mm": {"image": 0, "audio": 0},
+          "template_url": f"{VLLM_EXAMPLES}/tool_chat_template_gemma4.jinja"}
+PEERS = {
+    "qwen": {"model": "Qwen/Qwen3.8-27B", **_QWEN},
+    "qwen36": {"model": "Qwen/Qwen3.6-27B", **_QWEN},
+    "gemma4": {"model": "google/gemma-4-31B-it", **_GEMMA},
+    "gemma4moe": {"model": "google/gemma-4-26B-A4B-it", **_GEMMA},
+    "inkling": {"model": "thinkingmachines/Inkling-2-Mini", "reasoning_parser": "inkling", "tool_parser": "inkling",
+                "mm": {"image": 0}, "image": "vllm/vllm-openai:inkling-2-mini"},
+}
+PEER = os.environ.get("GLIMMER_PEER", "")
+if PEER and PEER not in PEERS:
+    raise SystemExit(f"GLIMMER_PEER={PEER!r}: use one of {sorted(PEERS)}")
+PEER_CFG = dict(PEERS.get(PEER, {}))
+for _k, _env in (("revision", "PEER_REVISION"), ("reasoning_parser", "PEER_REASONING_PARSER"),
+                 ("tool_parser", "PEER_TOOL_PARSER")):
+    if os.environ.get(_env):
+        PEER_CFG[_k] = os.environ[_env]
+if os.environ.get("PEER_CHAT_TEMPLATE") == "none":
+    PEER_CFG.pop("template_url", None)
 # Halo's template: this file sits at <halo>/projects/glimmer_auditor/serve/, so the Halo root is three levels up.
 _here = Path(__file__).resolve()
 TEMPLATE = os.environ.get(
@@ -48,16 +72,22 @@ TEMPLATE = os.environ.get(
 )
 
 image = (
-    modal.Image.from_registry(HALO_IMAGE)
+    modal.Image.from_registry(PEER_CFG.get("image", HALO_IMAGE))
     .entrypoint([])
     # Modal reads the image's Python version through `python`; the Halo vLLM image ships only `python3`
     .run_commands('ln -sf "$(command -v python3)" /usr/local/bin/python',
                   f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}'")
     # The Halo image already has files under /root/.cache, and Modal cannot mount a Volume on a non-empty path:
     # the weights cache gets its own empty mount point, and vLLM keeps the compile cache the image ships with.
-    .env({"VLLM_SERVER_DEV_MODE": "0", "GLIMMER_ADAPTER": ADAPTER, "GLIMMER_MAX_LEN": MAX_LEN, "HF_HOME": "/hf-cache"})
+    .env({"VLLM_SERVER_DEV_MODE": "0", "GLIMMER_ADAPTER": ADAPTER, "GLIMMER_MAX_LEN": MAX_LEN, "HF_HOME": "/hf-cache",
+          "GLIMMER_PEER": PEER, **{k: os.environ[k] for k in ("PEER_REVISION", "PEER_REASONING_PARSER",
+                                                              "PEER_TOOL_PARSER", "PEER_CHAT_TEMPLATE")
+                                       if k in os.environ}})
 )
-if modal.is_local():
+if PEER_CFG.get("template_url"):
+    image = image.run_commands("mkdir -p /templates && python3 -c \"import urllib.request as u; "
+                               f"u.urlretrieve('{PEER_CFG['template_url']}', '/templates/peer.jinja')\"")
+if modal.is_local() and not PEER:
     if not TEMPLATE or not Path(TEMPLATE).is_file():
         raise SystemExit(f"chat template not found at {TEMPLATE!r}: run from the Halo checkout or set GLIMMER_TEMPLATE")
     image = image.add_local_file(TEMPLATE, "/templates/glimmer.jinja")
@@ -65,7 +95,7 @@ if modal.is_local():
 hf_cache = modal.Volume.from_name("hf-cache", create_if_missing=True)
 adapters = modal.Volume.from_name("glimmer-auditor-adapters", create_if_missing=True)
 
-app = modal.App("glimmer-auditor-vllm")
+app = modal.App(("glimmer-peer-vllm" if PEER == "qwen" else f"glimmer-peer-{PEER}") if PEER else "glimmer-auditor-vllm")
 
 
 @app.function(
@@ -79,6 +109,23 @@ app = modal.App("glimmer-auditor-vllm")
 @modal.concurrent(max_inputs=64)
 @modal.web_server(port=8000, startup_timeout=40 * 60)
 def serve() -> None:
+    if PEER:
+        import json
+        p = PEER_CFG
+        cmd = [
+            "vllm", "serve", p["model"], "--revision", p.get("revision", "main"),
+            "--served-model-name", PEER,
+            "--host", "0.0.0.0", "--port", "8000",
+            "--reasoning-parser", p["reasoning_parser"],
+            "--tool-call-parser", p["tool_parser"], "--enable-auto-tool-choice",
+            "--limit-mm-per-prompt", json.dumps(p["mm"]),   # text-only tasks: no vision or audio memory
+            "--max-model-len", os.environ.get("GLIMMER_MAX_LEN", "32768"),
+            "--api-key", os.environ["VLLM_API_KEY"],
+        ]
+        if p.get("template_url"):
+            cmd += ["--chat-template", "/templates/peer.jinja"]
+        subprocess.Popen(cmd)
+        return
     cmd = [
         "vllm", "serve", MODEL,
         "--revision", REVISION,
