@@ -13,3 +13,4 @@ data/grpo/
 *.zip
 export/
 data/wc-audit/*.jsonl
+adapters/

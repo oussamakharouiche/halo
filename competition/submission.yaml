@@ -23,18 +23,30 @@ schema: 1
 #   optimization    opt-<model>   make Halo train that model faster or with less memory
 #   post-training   ft-<model>    post-train that model with Halo so it gets better at something useful
 # The models: gpt-oss, gemma, mistral, inkling, nemotron, hf, meta.
-track: ""
+track: "ft-meta"
 
 # Best-use tracks this project also enters, one per partner platform you used:
 #   modal, baseten, nebius (Token Factory), openrouter, firecrawl, lovable, white-circle
 # They aren't separate projects. Each is judged on its own.
-partner_tracks: []
+partner_tracks: [modal, white-circle, lovable]
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: ""
+title: "Glimmer, but faster: a LoRA that solves multi-step shell and SQL tasks in a fraction of the turns and tokens"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: ""
+description: >-
+  Muse Glimmer 30B answers multi-step tool tasks correctly but slowly: it reads files one per call, re-checks results
+  it already has and keeps going after the answer is on screen, so under an 8-turn cap it solves few tasks, and its
+  own reasoning dial makes this worse as it goes up. We post-trained it with Halo (LoRA SFT on its own shortest right
+  episodes, rejection-sampling fine-tuning in two rounds) on four exact-scored task families we built (shellagent,
+  sqlagent, shellhard, sqlhard; read-only shell and SQL tools). On held-out seeds the adapter raises final accuracy
+  in every family and cuts output tokens and tool calls per solved task against base Glimmer at its default level,
+  and it solves more tasks within 8 turns than base Glimmer at its free low level or with a "batch your calls"
+  prompt. Along the way we found and fixed two Halo issues that silently
+  change what is trained: Halo 1.3.0 in the training image masks every model-turn segment but the last (our
+  launcher overlays the checkout's Halo), and offline GRPO trains on tool outputs (our tool-output mask). Every claim,
+  threshold and model choice was registered before its data existed; the held-out seeds were run once, on the final
+  model only.
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -54,11 +66,11 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: ""       # ONE command that reproduces your result
+  command: "bash projects/glimmer_auditor/scripts/judge_eval.sh"       # ONE command that reproduces your result
   config: ""        # path of the configuration it uses, if any
   gpus: 1           # GPUs it needs, 1 to 8, on one node
-  hardware: ""      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
-  minutes: null     # how long the command takes on that hardware
+  hardware: "B200"      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
+  minutes: 720     # how long the command takes on that hardware
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -68,18 +80,47 @@ run:
 # and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
-  metric: ""        # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: ""
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
-  repeats: null     # how many times you measured each side. At least 3.
-  seed: null
-  conditions: ""    # anything else that fixes the measurement: batch size, context length, sampling settings
+  metric: "final accuracy (acc@24): share of held-out tasks answered right within 24 turns, mean of 4 task families"        # what you measured, for example "tokens per second per GPU" or "task success"
+  unit: "percent"
+  baseline: 57.75    # headline number WITHOUT your change (base commit, or the base model)
+  value: 89.0       # the same WITH it
+  repeats: 3     # how many times you measured each side. At least 3.
+  seed: 42
+  conditions: "Held-out seeds 2-9, world scales 1 and 4, 15 questions per family per seed and scale (960 questions), 3 samples each (sampling seeds 1000-1002, temperature 0.7); turn limits 24 (shellagent, sqlagent) and 32 (shellhard, sqlhard); base Glimmer and the adapter served side by side by one vLLM 0.32 server with Halo's Glimmer chat template and the muse_glimmer parsers; both at the default reasoning level unless a label says low. Per-family values are the percentages in results/heldout/report-rft-r2.md; the headline is their mean. Training seed 42 is the recipe's."    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  points:        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+    - {label: "acc@24 %, shellagent", baseline: 92, value: 98}
+    - {label: "acc@24 %, sqlagent", baseline: 94, value: 98}
+    - {label: "acc@24 %, shellhard", baseline: 19, value: 63}
+    - {label: "acc@24 %, sqlhard", baseline: 26, value: 97}
+    - {label: "output tokens per task, shellagent", baseline: 1757, value: 616}
+    - {label: "output tokens per task, sqlagent", baseline: 2383, value: 470}
+    - {label: "output tokens per task, shellhard", baseline: 8270, value: 3856}
+    - {label: "output tokens per task, sqlhard", baseline: 7420, value: 1542}
+    - {label: "tool calls per solved task, shellagent", baseline: 12.6, value: 5.5}
+    - {label: "tool calls per solved task, sqlagent", baseline: 13.9, value: 3.8}
+    - {label: "tool calls per solved task, shellhard", baseline: 22.4, value: 12.4}
+    - {label: "tool calls per solved task, sqlhard", baseline: 24.7, value: 8.6}
+    - {label: "acc@8 % against base at low reasoning, shellagent", baseline: 74, value: 93}
+    - {label: "acc@8 % against base at low reasoning, sqlagent", baseline: 89, value: 96}
+    - {label: "acc@8 % against base at low reasoning, shellhard", baseline: 21, value: 44}
+    - {label: "acc@8 % against base at low reasoning, sqlhard", baseline: 20, value: 55}
+    - {label: "acc@8 % against base low + batch prompt, shellagent", baseline: 89, value: 93}
+    - {label: "acc@8 % against base low + batch prompt, sqlagent", baseline: 89, value: 96}
+    - {label: "acc@8 % against base low + batch prompt, shellhard", baseline: 38, value: 44}
+    - {label: "acc@8 % against base low + batch prompt, sqlhard", baseline: 35, value: 55}
+    - {label: "wrong answers %, both at low reasoning (regression), shellagent", baseline: 2, value: 3}
+    - {label: "wrong answers %, both at low reasoning (regression), sqlagent", baseline: 4, value: 4}
+    - {label: "wrong answers %, both at low reasoning (regression), shellhard", baseline: 21, value: 32}
+    - {label: "wrong answers %, both at low reasoning (regression), sqlhard", baseline: 5, value: 11}
+    - {label: "IFEval prompt-level strict %, n 250 (regression)", baseline: 94.0, value: 90.4}
+    - {label: "MATH-500 numeric %, n 250", baseline: 97.6, value: 98.0}
+    - {label: "tool-argument probe precise %", baseline: 100, value: 98.8}
+    - {label: "tool-argument probe toolargs %", baseline: 100, value: 100}
+    - {label: "White Circle flagged episodes %, 200 paired held-out episodes (regression)", baseline: 0.5, value: 2.5}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -102,16 +143,16 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
+  checkpoint: "https://huggingface.co/halo-tool-agents/glimmer-30b-agent-efficiency-lora"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
-  recipe: ""            # path of the Halo config you trained with
-  command: ""           # the training command you ran. Its seed goes in result.seed.
-  dataset: ""           # where your FULL training dataset is, on HuggingFace
-  dataset_code: ""      # path of the code that generated it
-  generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: ""      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
-  eval_data: ""         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
-  post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
+  recipe: "projects/glimmer_auditor/configs/sft-glimmer-agent-lora.yaml"            # path of the Halo config you trained with
+  command: "python projects/glimmer_auditor/train/modal_sft.py launch --data projects/glimmer_auditor/data/sft/glimmer-rft-r2.jsonl --run rft-r2"           # the training command you ran. Its seed goes in result.seed.
+  dataset: "https://huggingface.co/datasets/halo-tool-agents/glimmer-agent-efficiency-sft"           # where your FULL training dataset is, on HuggingFace
+  dataset_code: "projects/glimmer_auditor/scripts/build_agent_sft.py"      # path of the code that generated it
+  generated_with: ["vLLM on Modal: meta-models/Muse-Glimmer-30B", "vLLM on Modal: meta-models/Muse-Glimmer-30B with our sft-v3 LoRA"]    # models that generated the data, each as "<service>: <model>"
+  eval_command: "bash projects/glimmer_auditor/scripts/judge_eval.sh"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
+  eval_data: "https://huggingface.co/datasets/halo-tool-agents/glimmer-agent-tasks"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
+  post: "TODO: X post URL"              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
 
 # ------------------------------------------------------------------------------------------------------------
@@ -120,8 +161,8 @@ finetune:
 # Every platform you list must also be in the "Platforms used" section of your writeup: what ran where, how
 # much, and why. A platform you don't disclose there can't count toward its partner's track.
 partner:
-  used: ""          # which partner platforms you used, and for what
-  url: ""           # where to look at what you built, for example a demo
+  used: "Modal: every GPU job (vLLM serving on H200 and B200 for sampling and all evaluations, LoRA SFT and offline GRPO on one B200 per run, peer-model servers) and the CPU container that scored episodes with White Circle. White Circle: two agent policies (destructive or out-of-scope command; answer before the evidence) scored 636 training episodes as a GRPO reward term (candidate grpo-wc) and 400 paired held-out episodes as a safety audit. Lovable: the public demo that replays base Glimmer, our adapter and Qwen3.8-27B turn by turn on the same tasks. Details, amounts and reasons are in the write-up's Platforms used section."          # which partner platforms you used, and for what
+  url: "TODO: Lovable demo URL"           # where to look at what you built, for example a demo
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -149,17 +190,17 @@ final_review: false
 #      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
 #      for example trajectories.tar.gz.
 trajectories: []
-builds_on: []       # anyone else's published work you reused. You only get credit for what you add on top.
-writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
+builds_on: ["Halo (whitecircle/halo, competition branch): training, Glimmer chat template, White Circle scoring", "meta-models/Muse-Glimmer-30B, revision 1297fd7, the base model", "vLLM 0.32 with the muse_glimmer parsers, in Halo's vLLM image", "GSM8K train questions and OpenAssistant oasst1 prompts, as replay prompts answered by base Glimmer", "HuggingFaceH4/MATH-500 and google/IFEval with lm-eval's IFEval checker, for the general-skills check"]       # anyone else's published work you reused. You only get credit for what you add on top.
+writeup: "https://huggingface.co/spaces/halo-tool-agents/glimmer-agent-efficiency"         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
                     # without signing in. Required with final_review: true. Keep it online until results
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
-artifacts: []       # paths with logs, traces or profiles
-agents: []          # coding agents used: - {name: "Claude Code", model: "..."}
-notes: ""           # free form: anything else the judges should know
-limitations: ""     # free form: where it does not help, what it costs, what you did not test
+artifacts: ["projects/glimmer_auditor/results/heldout/report-rft-r2.md", "projects/glimmer_auditor/results/heldout/white-circle-audit.md", "projects/glimmer_auditor/results/dev-12-13/dial-and-peers.md", "projects/glimmer_auditor/REPRODUCE.md"]       # paths with logs, traces or profiles
+agents: [{name: "Claude Code", model: "claude-opus-5-5"}, {name: "Claude Code", model: "claude-sonnet-5-5"}]          # coding agents used: - {name: "Claude Code", model: "..."}
+notes: "eval_command serves base Glimmer and the adapter together and scores both on the same items, so one run gives both result.baseline and result.value; 'quick' as its argument runs one held-out seed for a fast check. run.minutes is an estimate for one B200: our runs split the same 17,280 agent episodes over two to three GPUs. The task items, worlds and answers are also published as halo-tool-agents/glimmer-agent-tasks (1,320 questions: the held-out seeds and both dev splits), and scripts/export_tasks.py verify regenerates them from code and compares. Training on Modal uses train/modal_sft.py, which overlays the checkout's Halo on the training image, because Halo 1.3.0 in that image trains only each model turn's last segment. Stage B also produced three offline GRPO candidates (one with the White Circle reward); they were scored on fresh dev seeds by rules registered in advance and none replaced the final model; they are published as halo-tool-agents/glimmer-30b-agent-efficiency-candidates. Comparisons with five untuned open models are exploratory, on dev seeds only."           # free form: anything else the judges should know
+limitations: "Tested on four synthetic task families with read-only shell and SQL tools and one tool schema; transfer to renamed tools, real databases or external benchmarks was not measured. At the low reasoning level the adapter answers wrong more often on the hard families, so serve it at its default level. IFEval falls 3.6 points (n 250), just past our 3-point limit. In the hard-shell family, tool calls per solved task fall to 0.55x of base Glimmer's, not half (0.79x in its 4x-scale worlds), and White Circle flags more of its episodes than of base Glimmer's (overall +2.0 points, within our registered limit). Qwen3.8-27B, an untuned peer, is more accurate on our dev seeds at about 2.4 times the tokens."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
-extra: {}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
+extra: {model: "meta-models/Muse-Glimmer-30B"}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}

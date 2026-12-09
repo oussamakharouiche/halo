@@ -16,6 +16,14 @@ python -m pytest tests/test_probe.py -q
 
 ## 1. Evaluate the released adapter (judges: this is the only step needed)
 
+On one GPU node with vLLM, from the repository root, with no tokens:
+
+```
+bash projects/glimmer_auditor/scripts/judge_eval.sh          # downloads the public adapter, serves, scores, reports
+```
+
+Or step by step on Modal:
+
 ```
 GLIMMER_ADAPTER=rft-r2 modal deploy serve/modal_vllm_glimmer.py     # serves "glimmer" (base) and "auditor" (adapter)
 python scripts/final_eval.py check --tag rft-r2                       # right adapter, both answer
@@ -93,7 +101,7 @@ python scripts/wc_reward.py audit-report --scores data/wc-audit/scored.jsonl
 ## 6. Release and demo
 
 The task families are published as a frozen snapshot of the exact items every reported run used
-(`halo-tool-agents/glimmer-agent-tasks`: held-out seeds 2-9 at scales 1 and 4, dev seeds 10-11 and 12-13, 1,200
+(`halo-tool-agents/glimmer-agent-tasks`: held-out seeds 2-9 and dev seeds 10-11 at scales 1 and 4, dev seeds 12-13 at scale 1, 1,320
 questions with their worlds). `verify` regenerates every item from `probe/` and compares it with the snapshot.
 
 ```
@@ -102,6 +110,10 @@ python scripts/export_tasks.py upload          # private; add --public at submis
 python scripts/lovable_export.py --out export/lovable
 python scripts/hf_release.py fetch && python scripts/hf_release.py cards && python scripts/hf_release.py check
 python scripts/hf_release.py upload            # private; add --public at submission
+python scripts/publish_extra.py results         # copy the reports into results/ (committed)
+python scripts/publish_extra.py trainset        # training data -> halo-tool-agents/glimmer-agent-efficiency-sft
+python scripts/publish_extra.py writeup         # write-up Space -> halo-tool-agents/glimmer-agent-efficiency
+python scripts/publish_extra.py check           # the submission manifest, before the final push
 ```
 
 ## Costs (Modal, approximate)

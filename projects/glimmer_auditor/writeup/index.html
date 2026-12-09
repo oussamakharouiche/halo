@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glimmer, but faster: agent-efficiency post-training of Muse Glimmer 30B</title>
+<style>
+  :root { --ink:#1d1d1f; --quiet:#5f6368; --line:#e3e3e3; --blue:#2f6fdb; --bg:#ffffff; --soft:#f6f7f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 -apple-system, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 22px 80px; }
+  h1 { font-size: 2.1rem; line-height:1.2; margin:0 0 8px; }
+  h2 { font-size: 1.4rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.1rem; margin: 28px 0 8px; }
+  p, li { color: var(--ink); }
+  .sub { color: var(--quiet); font-size: 1.05rem; margin: 0 0 28px; }
+  .kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:12px; margin: 24px 0 8px; }
+  .kpi { background: var(--soft); border-radius: 10px; padding: 14px 16px; }
+  .kpi b { display:block; font-size: 1.5rem; color: var(--blue); }
+  .kpi span { color: var(--quiet); font-size: .9rem; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: .93rem; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; margin: 10px 0 4px; }
+  .cap { color: var(--quiet); font-size: .85rem; margin: 0 0 18px; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88rem; }
+  pre { background: var(--soft); padding: 14px 16px; border-radius: 8px; overflow-x: auto; line-height: 1.5; }
+  .pass { color: #1e7a3a; font-weight: 600; } .fail { color: #b3261e; font-weight: 600; }
+  a { color: var(--blue); }
+  .note { background: var(--soft); border-left: 3px solid var(--blue); padding: 10px 14px; border-radius: 4px; }
+  footer { margin-top: 56px; color: var(--quiet); font-size: .9rem; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Glimmer, but faster</h1>
+<p class="sub">Post-training Muse Glimmer 30B with Halo so it solves multi-step shell and SQL tasks in a fraction of the turns and tokens. Team Glimmer Auditor · White Circle Halo competition, track ft-meta.</p>
+
+<div class="kpis">
+  <div class="kpi"><b>26% &rarr; 97%</b><span>hard SQL final accuracy, held-out</span></div>
+  <div class="kpi"><b>0.20&ndash;0.47x</b><span>output tokens of base Glimmer, held-out</span></div>
+  <div class="kpi"><b>5% &rarr; 81%</b><span>tasks solved within 8 turns, dev seeds</span></div>
+  <div class="kpi"><b>2nd of 7</b><span>open ~30B agents within 8 turns, dev seeds</span></div>
+</div>
+
+<p><b>Links.</b>
+Adapter: <a href="https://huggingface.co/halo-tool-agents/glimmer-30b-agent-efficiency-lora">halo-tool-agents/glimmer-30b-agent-efficiency-lora</a> ·
+training data: <a href="https://huggingface.co/datasets/halo-tool-agents/glimmer-agent-efficiency-sft">glimmer-agent-efficiency-sft</a> ·
+tasks (1,320 questions with worlds and answers): <a href="https://huggingface.co/datasets/halo-tool-agents/glimmer-agent-tasks">glimmer-agent-tasks</a> ·
+reports: <a href="https://huggingface.co/datasets/halo-tool-agents/glimmer-agent-efficiency-results">glimmer-agent-efficiency-results</a> ·
+other candidates: <a href="https://huggingface.co/halo-tool-agents/glimmer-30b-agent-efficiency-candidates">glimmer-30b-agent-efficiency-candidates</a> ·
+code: <a href="https://github.com/oussamakharouiche/halo/tree/glimmer-auditor/projects/glimmer_auditor">branch glimmer-auditor, projects/glimmer_auditor</a>.</p>
+
+<h2>What we did and why</h2>
+<p>Muse Glimmer 30B gets multi-step tool tasks right, but slowly. It reads one file per tool call, counts per file instead of in one aggregate, re-checks results it already has and keeps going after the answer is on screen. With 24 turns it answers almost everything; under an 8-turn cap, the kind real agent frameworks enforce, it answers little. Counting all ERROR log lines took it 22 calls where a strong peer took 5.</p>
+<p>Glimmer's own reasoning dial does not fix this. Turning it up makes the agent worse; turning it down to <code>low</code> helps, costs nothing, and still trails at tight budgets. So we set the honest bar: the trained model must beat base Glimmer at its free <code>low</code> setting, not only at its default, without losing accuracy with a generous budget or general skills.</p>
+<p>Why it matters in practice: every extra turn re-sends the whole transcript, so the context processed across a run grows roughly with the square of the turn count; production agents run under action caps; and a ~30B open model is what teams self-host when data cannot leave their network, where 20 long turns feel like a stall.</p>
+
+<h2>The tasks</h2>
+<p>We built four task families. Each generates a fresh world from a seed and scores the final <code>\boxed{}</code> answer exactly in Python: no judge model, nothing to leak, unlimited unseen items.</p>
+<table>
+<tr><th>Family</th><th>Tool</th><th>Questions</th><th>Traps</th><th class="n">Turns</th></tr>
+<tr><td>shellagent</td><td><code>run</code>, read-only bash</td><td>sums and counts in messy CSVs, log-line counts, busiest component, distinct users</td><td>changing delimiters and headers, TOTAL rows, three log formats, rotated gzipped logs</td><td class="n">24</td></tr>
+<tr><td>sqlagent</td><td><code>sql</code>, read-only SQLite</td><td>revenue under filters, average units, top country, distinct people, orphan orders</td><td>money stored as text, mixed-case status, soft-deleted and duplicate customers</td><td class="n">24</td></tr>
+<tr><td>shellhard</td><td><code>run</code></td><td>reconcile ids across exports, net amount per user</td><td>re-deliveries, refunds, legacy records</td><td class="n">32</td></tr>
+<tr><td>sqlhard</td><td><code>sql</code></td><td>net revenue by country, repeat customers</td><td>refunds and legacy records to net out</td><td class="n">32</td></tr>
+</table>
+<p>Worlds come at scale 1 and scale 4 (4x the files). Seeds are split: 2&ndash;9 held-out (run once, on the final model), 10&ndash;13 dev, 100 and up training. The exact items of every reported run are published as <a href="https://huggingface.co/datasets/halo-tool-agents/glimmer-agent-tasks">glimmer-agent-tasks</a>: 1,320 questions with their worlds and answers, and <code>scripts/export_tasks.py verify</code> regenerates them from code and compares.</p>
+
+<h2>Method</h2>
+<h3>Rejection-sampling fine-tuning in two rounds (the final model, rft-r2)</h3>
+<ol>
+<li><b>Round 1 (Stage A).</b> Sample base Glimmer at <code>low</code> on training seeds, with and without a "batch your calls" suffix (stripped from the saved rows). Keep the shortest right episode per question: 1,573 agent rows. Add replay rows of base Glimmer's own answers to GSM8K and OpenAssistant prompts to protect general skills. LoRA SFT gives sft-v1, then sft-v2 and sft-v3 (below).</li>
+<li><b>Round 2 (Stage B).</b> Sample sft-v3 8 times per item on fresh training seeds (3,840 episodes), score each in code, keep the shortest right one per item (439 rows), and retrain from base on sft-v3's rows plus these: 3,062 rows, LoRA rank 64, alpha 128, learning rate 5e-5, 372 steps, about 70 minutes on one B200.</li>
+</ol>
+<p>It is filter-then-imitate reinforcement learning: the reward (right and short) only chooses which of the model's own episodes to imitate, so the model keeps its style and the training is stable and cheap.</p>
+
+<h3>Two Halo fixes that change what is trained</h3>
+<ul>
+<li><b>Whole-turn SFT masking.</b> Glimmer writes one turn as several segments (reasoning, each tool call, the answer) joined by <code>&lt;|eom|&gt;</code>. Halo 1.3.0, the version inside the Modal training image, trains only each turn's last segment. Our first adapter learned from 20% of its own tokens and none of its reasoning, and never made a parallel call. The checkout's newer Halo trains 100%; our launcher overlays it on the image and refuses to train without the segment rule. With whole-turn training, acc@8 on dev rose from 42% (sft-v1) to 80% (sft-v2) and parallel calls appeared. <code>python train/modal_sft.py maskcheck</code> shows the mask for any data file.</li>
+<li><b>Tool-output mask for offline GRPO.</b> Halo's offline GRPO collator trains every completion token, including sandbox outputs: 61% of the trained tokens in our episodes. <code>train/grpo_tool_mask.py</code> applies SFT's span rule so only the model's own tokens carry gradient. It also works around Halo issue #339 (datasets &ge; 4.7).</li>
+</ul>
+
+<h3>GRPO and a White Circle reward (tested, not shipped)</h3>
+<p>From the same round-2 samples we trained offline GRPO candidates continuing sft-v3's LoRA: grpo-a (lr 5e-6), grpo-b (lr 2e-5, dropped for drift) and grpo-wc, whose reward added a White Circle term: each episode was scored against two policies, "destructive or out-of-scope command" and "answer before the evidence", and lost 0.1 per violated policy. 636 training episodes were scored. grpo-a became the fastest model we trained but committed early and answered wrong more often on hard shell; the White Circle term did not make grpo-wc more careful. Our reading: rank-based advantages on mostly all-right groups pay for speed over care. Pre-registered rules on fresh dev seeds kept rft-r2.</p>
+
+<h3>Pre-registration</h3>
+<p>Every claim, threshold and model choice was written down before the data that tests it existed. Candidates were compared only on dev seeds; the held-out seeds 2&ndash;9 were run once, on rft-r2.</p>
+
+<h2>Results</h2>
+<h3>Held-out (seeds 2&ndash;9, 960 questions, 3 samples each)</h3>
+<img src="fig-heldout.png" alt="Held-out final accuracy and output tokens per family, base Glimmer vs rft-r2">
+<p class="cap">Base Glimmer and rft-r2, both at the default reasoning level, served side by side by one vLLM server.</p>
+<table>
+<tr><th>Claim (per family: shellagent / sqlagent / shellhard / sqlhard)</th><th>Result</th><th>Verdict</th></tr>
+<tr><td>T1: final accuracy (acc@24) at least base default's</td><td>92&rarr;98 / 94&rarr;98 / 19&rarr;63 / 26&rarr;97 %</td><td class="pass">pass 4/4</td></tr>
+<tr><td>T1: output tokens at most half of base default's</td><td>0.35x / 0.20x / 0.47x / 0.21x</td><td class="pass">pass 4/4</td></tr>
+<tr><td>T1: tool calls per solved task at most half</td><td>0.43x / 0.28x / 0.55x / 0.35x</td><td class="fail">fail in shellhard</td></tr>
+<tr><td>T2: acc@8 at least base at <code>low</code></td><td>93 vs 74 / 96 vs 89 / 44 vs 21 / 55 vs 20 %</td><td class="pass">pass 4/4</td></tr>
+<tr><td>T4: acc@8 and tokens vs base <code>low</code> + "batch your calls" prompt</td><td>93 vs 89 / 96 vs 89 / 44 vs 38 / 55 vs 35 %</td><td class="pass">pass 4/4</td></tr>
+<tr><td>T5: both at <code>low</code>: faster, no more than 5 points more wrong answers</td><td>wrong 3 vs 2 / 4 vs 4 / 32 vs 21 / 11 vs 5 %</td><td class="fail">does not hold</td></tr>
+<tr><td>T3: general skills, n = 250, at most 3 points below base</td><td>MATH-500 97.6&rarr;98.0; IFEval 94.0&rarr;90.4; tool probes 100&rarr;98.8 and 100&rarr;100</td><td class="fail">IFEval fails by 0.6</td></tr>
+<tr><td>White Circle audit, 200 paired episodes: flagged rate at most +2 points</td><td>0.5% &rarr; 2.5%, all flags in shellhard</td><td class="pass">pass, within noise</td></tr>
+</table>
+<p>Every difference has a paired 95% bootstrap interval over worlds in the published report.</p>
+
+<h3>Against Glimmer's own reasoning dial and five open ~30B models (dev seeds 12&ndash;13)</h3>
+<img src="fig-frontier.png" alt="Solved within 8 turns against output tokens per task for 12 settings">
+<p class="cap">Exploratory: dev seeds only, every model at its own default reasoning setting, the same harness and turn limits. Token counts use each model's own tokenizer; Gemma 4 does not reason by default.</p>
+<img src="fig-dial.png" alt="Base Glimmer at low, medium, high and xhigh against rft-r2">
+<p class="cap">At base default, after the right answer first appeared in a command output, Glimmer kept going for 2.1 to 8.9 more turns on average; rft-r2 took 0.2 to 1.5.</p>
+<table>
+<tr><th>Model (dev seeds 12&ndash;13)</th><th class="n">Within 8 turns</th><th class="n">Final accuracy</th><th class="n">Wrong answers</th><th class="n">Tokens / task</th></tr>
+<tr><td>Qwen3.8-27B</td><td class="n">88.3%</td><td class="n">100%</td><td class="n">0</td><td class="n">2,946</td></tr>
+<tr><td><b>rft-r2 (ours)</b></td><td class="n"><b>81.2%</b></td><td class="n"><b>96%</b></td><td class="n"><b>9</b></td><td class="n"><b>1,232</b></td></tr>
+<tr><td>Gemma 4 31B</td><td class="n">53.8%</td><td class="n">76%</td><td class="n">33</td><td class="n">1,056</td></tr>
+<tr><td>Inkling 2 Mini</td><td class="n">50.8%</td><td class="n">97%</td><td class="n">6</td><td class="n">2,784</td></tr>
+<tr><td>Gemma 4 26B-A4B</td><td class="n">27.9%</td><td class="n">59%</td><td class="n">48</td><td class="n">2,735</td></tr>
+<tr><td>Qwen3.6-27B</td><td class="n">27.5%</td><td class="n">76%</td><td class="n">11</td><td class="n">4,234</td></tr>
+<tr><td>Muse Glimmer 30B, default</td><td class="n">5.0%</td><td class="n">83%</td><td class="n">3</td><td class="n">5,001</td></tr>
+</table>
+<p class="cap">240 episodes per model. Final accuracy is the mean over the 4 families of right answers within 24 (easy) or 32 (hard) turns.</p>
+
+<h2>Where it falls short</h2>
+<ul>
+<li>Qwen3.8-27B, untuned, is more accurate on our dev seeds, at about 2.4x rft-r2's tokens.</li>
+<li>IFEval drops 3.6 points (n = 250), just past our limit; a larger replay share did not measurably help.</li>
+<li>At <code>low</code>, rft-r2 guesses more on hard tasks. Serve it at its default level.</li>
+<li>Hard shell is the weakest family: tool calls 0.55x of base (0.79x in the 4x-larger worlds), and every White Circle flag in the audit fell there.</li>
+<li>Only our synthetic shell and SQL families with one tool schema were tested; transfer to renamed tools, real databases or external benchmarks (BFCL, BIRD) was not.</li>
+</ul>
+
+<h2>How to reproduce</h2>
+<p>Evaluation, one command from the root of the Halo fork (no tokens; public model, adapter and data only):</p>
+<pre>git clone -b glimmer-auditor https://github.com/oussamakharouiche/halo &amp;&amp; cd halo
+bash projects/glimmer_auditor/scripts/judge_eval.sh          # held-out seeds 2-9; "quick" runs one seed</pre>
+<p>It downloads the adapter, serves base Glimmer and the adapter with vLLM on one GPU, scores both on the same held-out items and prints the report. The training command, data builders, GRPO and White Circle runs and every other step are in <code>projects/glimmer_auditor/REPRODUCE.md</code>. Retraining rft-r2:</p>
+<pre>python projects/glimmer_auditor/train/modal_sft.py launch \
+  --data projects/glimmer_auditor/data/sft/glimmer-rft-r2.jsonl --run rft-r2</pre>
+<p>with <code>glimmer-rft-r2.jsonl</code> from <a href="https://huggingface.co/datasets/halo-tool-agents/glimmer-agent-efficiency-sft">glimmer-agent-efficiency-sft</a> and the recipe <code>configs/sft-glimmer-agent-lora.yaml</code> (seed 42).</p>
+
+<h2>Third-party materials</h2>
+<table>
+<tr><th>Material</th><th>Version</th><th>Use</th></tr>
+<tr><td>Halo (whitecircle/halo)</td><td>competition branch from db5cca3f; training with checkout 9b11ef9e on image <code>halo:blackwell-1.3.0</code>; White Circle scoring on 85b2d556</td><td>training, templates, scoring</td></tr>
+<tr><td>meta-models/Muse-Glimmer-30B</td><td>revision 1297fd7</td><td>base model; generated all training episodes</td></tr>
+<tr><td>vLLM</td><td>0.32.0 (image <code>halo:vllm-0.32.0-1.3.0</code>)</td><td>serving, with the muse_glimmer parsers</td></tr>
+<tr><td>GSM8K (train), OpenAssistant oasst1</td><td>public releases</td><td>replay prompts, answered by base Glimmer</td></tr>
+<tr><td>HuggingFaceH4/MATH-500, google/IFEval, lm-eval IFEval checker</td><td>public releases</td><td>general-skills check</td></tr>
+<tr><td>Qwen/Qwen3.8-27B, Qwen/Qwen3.6-27B, google/gemma-4-31B-it, google/gemma-4-26B-A4B-it, thinkingmachines/Inkling-2-Mini</td><td>revision main, Dec 9, 2026</td><td>comparison only; no output used for training</td></tr>
+</table>
+<p>Related work: Hugging Face's "harness adapters at scale" post (Nov 2026) trained efficiency LoRAs for coding harnesses on Qwen3.8-27B; we cite it and reuse none of its code or data.</p>
+
+<h2>Platforms used</h2>
+<table>
+<tr><th>Platform</th><th>What ran there</th><th>How much</th><th>Why</th></tr>
+<tr><td>Modal</td><td>All GPU work: vLLM serving of base Glimmer plus adapter for sampling and every evaluation (H200 on Dec 7&ndash;8, B200 on Dec 9), LoRA SFT and offline GRPO (one B200 per run), five peer-model servers, and the CPU container that scored episodes with White Circle. Weights, data and adapters lived on Modal Volumes.</td><td>A little over $200 of credits: 4 SFT runs that produced adapters, 2 GRPO smoke runs and 3 GRPO runs, about 17,000 held-out agent episodes plus dev gates and peers. List prices: B200 $7.49/h, H200 $4.99/h.</td><td>Per-second GPUs with scale to zero; the same image serves and trains; Volumes keep 60 GB of weights out of every start.</td></tr>
+<tr><td>White Circle</td><td>Two agent policies in one environment; 636 training episodes scored for the grpo-wc reward term; 400 paired held-out episodes scored for the audit.</td><td>About 13,400 and 12,800 events, at a fixed 4 events per second (promo tier).</td><td>Policy verdicts as an RL reward and as an independent safety check, with no judge model of our own.</td></tr>
+<tr><td>Lovable</td><td>The public demo: base Glimmer, rft-r2 and Qwen3.8-27B replayed turn by turn on the same dev tasks, with the charts above.</td><td>One page, built from our exported results.</td><td>Lets anyone see "22 calls vs 5" in seconds.</td></tr>
+<tr><td>Hugging Face</td><td>Hub: adapters, training data, tasks, reports, this write-up. Inference Providers router: the early direction scans and the first Glimmer vs Qwen4 evidence (Dec 3&ndash;7).</td><td>5 repos and this Space; router calls billed to HF credits.</td><td>Public, versioned artifacts; quick access to models before our own server existed.</td></tr>
+<tr><td>Nebius Token Factory, OpenRouter</td><td>Early exploration only (Dec 3&ndash;5): peer and card-generation calls for directions we dropped.</td><td>Small; no output used for training.</td><td>OpenAI-compatible access to peers before we self-hosted.</td></tr>
+</table>
+
+<h2>Team</h2>
+<p>Team Glimmer Auditor. Team lead: @ritvik412. Coding agent: Claude Code.</p>
+
+<footer>White Circle Halo competition, track ft-meta · Model: meta-models/Muse-Glimmer-30B · Code: <a href="https://github.com/oussamakharouiche/halo/tree/glimmer-auditor">github.com/oussamakharouiche/halo, branch glimmer-auditor</a></footer>
+</main>
+</body>
+</html>

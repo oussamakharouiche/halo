@@ -1572,3 +1572,12 @@ def test_export_tasks_snapshot_matches_the_generators(tmp_path, monkeypatch):
     assert len(rows) == 4 * et.N_PER_SEED and {r["family"] for r in rows} == set(et.FAMILIES)
     assert all((tmp_path / "dev-12-13" / f"{f}.tar.gz").exists() for f in et.FAMILIES)
     assert man["worlds"] and et.verify(tmp_path, None) == 0
+
+
+def test_publish_extra_finds_secrets_and_compares_manifest_keys():
+    """update47: the release helper refuses secrets and machine paths, and compares nested manifest keys."""
+    from scripts import publish_extra as pe
+    assert pe.SECRET.search("token hf_" + "a" * 30) and pe.SECRET.search("cd /raid/x") and not pe.SECRET.search("acc@8 81%")
+    a = {"track": "", "run": {"command": "", "gpus": 1}, "extra": {"model": "x"}}
+    b = {"track": "", "run": {"command": ""}, "extra": {}}
+    assert pe._keys(a) - pe._keys(b) == {"run.gpus"}
