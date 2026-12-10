@@ -34,10 +34,11 @@ Final accuracy (acc@24), mean of the 4 families on held-out seeds 2-9: base Glim
 ## How to reproduce
 
 ```bash
-bash projects/glimmer_auditor/scripts/judge_eval.sh
+bash projects/glimmer_auditor/scripts/train_local.sh   # run.command: trains the adapter
+bash projects/glimmer_auditor/scripts/judge_eval.sh    # eval_command: scores base Glimmer and the adapter
 ```
 
-One B200 (any GPU that serves a 30B model with vLLM works). It downloads only public files, serves base Glimmer and the adapter with vLLM, and scores both on the same held-out items; we estimate 720 minutes on one B200. `judge_eval.sh quick` runs one held-out seed. Retraining, data, task snapshot and every other step: `projects/glimmer_auditor/REPRODUCE.md`.
+One B200. Both download only public files. `train_local.sh` trains the adapter with Halo from the public SFT dataset (150 minutes measured on Modal). `judge_eval.sh` serves base Glimmer and the adapter with vLLM and scores both on the same held-out items: by default one seed (about an hour, an estimate), and `full` runs all held-out seeds, the reported result, which takes hours. Retraining, data, task snapshot and every other step: `projects/glimmer_auditor/REPRODUCE.md`.
 
 ## What it builds on
 
