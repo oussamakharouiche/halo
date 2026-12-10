@@ -3,8 +3,8 @@
 # It needs no tokens and downloads only public files: the base model, the public adapter and, for the general-skills
 # check, MATH-500 and IFEval. Run it from the repository root:
 #
-#   bash projects/glimmer_auditor/scripts/judge_eval.sh            # held-out seeds 2-9, scales 1 and 4 (the result)
-#   bash projects/glimmer_auditor/scripts/judge_eval.sh quick      # one held-out seed (2), scale 1: a fast check
+#   bash projects/glimmer_auditor/scripts/judge_eval.sh            # rerun: held-out seed 2, scale 1, all four families (about 1 hour)
+#   bash projects/glimmer_auditor/scripts/judge_eval.sh full       # held-out seeds 2-9, scales 1 and 4 (the reported result; hours)
 #
 # What it does:
 #   1. Downloads halo-tool-agents/glimmer-30b-agent-efficiency-lora into $OUT/adapters/rft-r2.
@@ -12,14 +12,14 @@
 #      chat template and vLLM's muse_glimmer parsers (the same settings as serve/modal_vllm_glimmer.py).
 #      If LOCAL_BASE_URL is already set, it uses that OpenAI-compatible server instead and starts nothing.
 #   3. Runs scripts/final_eval.py check, run and report. Base and adapter rows are scored on the same items; the
-#      report is written to $OUT/final/report-rft-r2.md (quick: $OUT/quick/report-rft-r2.md).
+#      report is written to $OUT/rerun/report-rft-r2.md (full: $OUT/final/report-rft-r2.md).
 #      Everything is written to $OUT, outside the repository: JUDGE_OUT, default /tmp/glimmer_auditor_eval.
 # The general-skills check (MATH-500, IFEval) needs the Python packages `datasets` and `lm-eval[ifeval]`; when they
 # are not installed it is skipped with a WARNING and the agent tasks still run.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1   # keep the checkout clean: nothing is written inside the repository
 
-MODE="${1:-final}"
+MODE="${1:-rerun}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"          # projects/glimmer_auditor
 HALO_ROOT="$(cd "$HERE/../.." && pwd)"
 cd "$HERE"
@@ -64,9 +64,9 @@ if python -c "import datasets, lm_eval" 2>/dev/null; then JOBS="$JOBS,general"; 
 
 echo "[3/3] evaluating ($MODE)"
 python scripts/final_eval.py check --tag rft-r2
-if [ "$MODE" = "quick" ]; then
-  python scripts/final_eval.py run --tag rft-r2 --seeds 2 --only easy_s1,hard_s1 --out "$OUT/quick"
-  python scripts/final_eval.py report --tag rft-r2 --seeds 2 --only easy_s1,hard_s1 --out "$OUT/quick"
+if [ "$MODE" != "full" ]; then   # rerun (default) and quick: one held-out seed, sized for a 2-hour limit
+  python scripts/final_eval.py run --tag rft-r2 --seeds 2 --only easy_s1,hard_s1 --out "$OUT/rerun"
+  python scripts/final_eval.py report --tag rft-r2 --seeds 2 --only easy_s1,hard_s1 --out "$OUT/rerun"
 else
   python scripts/final_eval.py run --tag rft-r2 --only "$JOBS" --out "$OUT/final"
   python scripts/final_eval.py report --tag rft-r2 --out "$OUT/final"
