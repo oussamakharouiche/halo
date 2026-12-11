@@ -1,0 +1,2524 @@
+{
+ "tables": {
+  "Both scales": {
+   "shellagent|base default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.06666666666666667,
+     "12": 0.35555555555555557,
+     "16": 0.8444444444444444,
+     "24": 0.9555555555555556
+    },
+    "right": 43,
+    "wrong": 0,
+    "ran_out": 2,
+    "calls_right": 12.55813953488372,
+    "tokens": 1806.4444444444443,
+    "multi_call_turns": 0.0,
+    "refused": 0.01020408163265306,
+    "seen_in_failures": [
+     1,
+     2
+    ]
+   },
+   "shellagent|base low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.15555555555555556,
+     "6": 0.24444444444444444,
+     "8": 0.5777777777777777,
+     "12": 0.9111111111111111,
+     "16": 1.0,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 7.288888888888889,
+    "tokens": 704.9333333333333,
+    "multi_call_turns": 0.0,
+    "refused": 0.003048780487804878,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "shellagent|base default + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.022222222222222223,
+     "6": 0.15555555555555556,
+     "8": 0.26666666666666666,
+     "12": 0.7333333333333333,
+     "16": 0.9777777777777777,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 12.933333333333334,
+    "tokens": 1826.5555555555557,
+    "multi_call_turns": 0.12869198312236288,
+    "refused": 0.010309278350515464,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "shellagent|base low + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.4666666666666667,
+     "6": 0.8444444444444444,
+     "8": 0.8888888888888888,
+     "12": 0.9777777777777777,
+     "16": 0.9777777777777777,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 7.177777777777778,
+    "tokens": 840.3777777777777,
+    "multi_call_turns": 0.2073170731707317,
+    "refused": 0.015479876160990712,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "shellagent|trained default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.5555555555555556,
+     "6": 0.9111111111111111,
+     "8": 0.9777777777777777,
+     "12": 0.9777777777777777,
+     "16": 0.9777777777777777,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 6.266666666666667,
+    "tokens": 715.9777777777778,
+    "multi_call_turns": 0.19196428571428573,
+    "refused": 0.0035460992907801418,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "shellagent|trained low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.6222222222222222,
+     "6": 0.9555555555555556,
+     "8": 0.9555555555555556,
+     "12": 0.9555555555555556,
+     "16": 0.9555555555555556,
+     "24": 0.9555555555555556
+    },
+    "right": 43,
+    "wrong": 2,
+    "ran_out": 0,
+    "calls_right": 5.0,
+    "tokens": 555.9555555555555,
+    "multi_call_turns": 0.1945945945945946,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     2
+    ]
+   },
+   "sqlagent|base default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.0,
+     "12": 0.24444444444444444,
+     "16": 0.7111111111111111,
+     "24": 0.9777777777777777
+    },
+    "right": 44,
+    "wrong": 0,
+    "ran_out": 1,
+    "calls_right": 13.727272727272727,
+    "tokens": 2297.6,
+    "multi_call_turns": 0.0,
+    "refused": 0.0,
+    "seen_in_failures": [
+     1,
+     1
+    ]
+   },
+   "sqlagent|base low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.08888888888888889,
+     "6": 0.6666666666666666,
+     "8": 0.9333333333333333,
+     "12": 0.9777777777777777,
+     "16": 0.9777777777777777,
+     "24": 0.9777777777777777
+    },
+    "right": 44,
+    "wrong": 1,
+    "ran_out": 0,
+    "calls_right": 4.9772727272727275,
+    "tokens": 599.7777777777778,
+    "multi_call_turns": 0.0,
+    "refused": 0.008928571428571428,
+    "seen_in_failures": [
+     0,
+     1
+    ]
+   },
+   "sqlagent|base default + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.06666666666666667,
+     "12": 0.3333333333333333,
+     "16": 0.7555555555555555,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 14.555555555555555,
+    "tokens": 2305.6666666666665,
+    "multi_call_turns": 0.07120253164556962,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlagent|base low + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.2,
+     "6": 0.6888888888888889,
+     "8": 0.9777777777777777,
+     "12": 1.0,
+     "16": 1.0,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 5.4,
+    "tokens": 627.9555555555555,
+    "multi_call_turns": 0.07751937984496124,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlagent|trained default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.4222222222222222,
+     "6": 0.9333333333333333,
+     "8": 0.9777777777777777,
+     "12": 1.0,
+     "16": 1.0,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 3.8666666666666667,
+    "tokens": 471.73333333333335,
+    "multi_call_turns": 0.03333333333333333,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlagent|trained low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.6888888888888889,
+     "6": 0.9555555555555556,
+     "8": 0.9555555555555556,
+     "12": 0.9555555555555556,
+     "16": 0.9555555555555556,
+     "24": 0.9555555555555556
+    },
+    "right": 43,
+    "wrong": 2,
+    "ran_out": 0,
+    "calls_right": 3.0232558139534884,
+    "tokens": 345.75555555555553,
+    "multi_call_turns": 0.0223463687150838,
+    "refused": 0.007246376811594203,
+    "seen_in_failures": [
+     0,
+     2
+    ]
+   },
+   "shellhard|base default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.0,
+     "12": 0.044444444444444446,
+     "16": 0.2,
+     "24": 0.4444444444444444,
+     "32": 0.7777777777777778
+    },
+    "right": 35,
+    "wrong": 0,
+    "ran_out": 10,
+    "calls_right": 21.485714285714284,
+    "tokens": 8366.066666666668,
+    "multi_call_turns": 0.0,
+    "refused": 0.051305970149253734,
+    "seen_in_failures": [
+     4,
+     10
+    ]
+   },
+   "shellhard|base low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.13333333333333333,
+     "8": 0.4888888888888889,
+     "12": 0.7333333333333333,
+     "16": 0.7555555555555555,
+     "24": 0.7777777777777778,
+     "32": 0.7777777777777778
+    },
+    "right": 35,
+    "wrong": 10,
+    "ran_out": 0,
+    "calls_right": 7.571428571428571,
+    "tokens": 2110.177777777778,
+    "multi_call_turns": 0.0,
+    "refused": 0.0029411764705882353,
+    "seen_in_failures": [
+     0,
+     10
+    ]
+   },
+   "shellhard|base default + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.044444444444444446,
+     "12": 0.15555555555555556,
+     "16": 0.17777777777777778,
+     "24": 0.4666666666666667,
+     "32": 0.6666666666666666
+    },
+    "right": 30,
+    "wrong": 0,
+    "ran_out": 15,
+    "calls_right": 20.5,
+    "tokens": 8788.511111111111,
+    "multi_call_turns": 0.04990583804143126,
+    "refused": 0.05472197705207414,
+    "seen_in_failures": [
+     5,
+     15
+    ]
+   },
+   "shellhard|base low + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.3333333333333333,
+     "6": 0.6222222222222222,
+     "8": 0.6888888888888889,
+     "12": 0.8222222222222222,
+     "16": 0.8444444444444444,
+     "24": 0.8666666666666667,
+     "32": 0.8666666666666667
+    },
+    "right": 39,
+    "wrong": 6,
+    "ran_out": 0,
+    "calls_right": 8.23076923076923,
+    "tokens": 2582.2,
+    "multi_call_turns": 0.19805194805194806,
+    "refused": 0.030690537084398978,
+    "seen_in_failures": [
+     1,
+     6
+    ]
+   },
+   "shellhard|trained default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.3333333333333333,
+     "6": 0.7333333333333333,
+     "8": 0.8222222222222222,
+     "12": 0.8666666666666667,
+     "16": 0.9111111111111111,
+     "24": 0.9111111111111111,
+     "32": 0.9111111111111111
+    },
+    "right": 41,
+    "wrong": 4,
+    "ran_out": 0,
+    "calls_right": 7.780487804878049,
+    "tokens": 2464.4222222222224,
+    "multi_call_turns": 0.24701195219123506,
+    "refused": 0.020527859237536656,
+    "seen_in_failures": [
+     0,
+     4
+    ]
+   },
+   "shellhard|trained low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.35555555555555557,
+     "6": 0.8,
+     "8": 0.8222222222222222,
+     "12": 0.8444444444444444,
+     "16": 0.8444444444444444,
+     "24": 0.8444444444444444,
+     "32": 0.8444444444444444
+    },
+    "right": 38,
+    "wrong": 7,
+    "ran_out": 0,
+    "calls_right": 6.105263157894737,
+    "tokens": 1789.1333333333334,
+    "multi_call_turns": 0.18433179723502305,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     7
+    ]
+   },
+   "sqlhard|base default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.0,
+     "12": 0.0,
+     "16": 0.0,
+     "24": 0.37777777777777777,
+     "32": 0.8444444444444444
+    },
+    "right": 38,
+    "wrong": 0,
+    "ran_out": 7,
+    "calls_right": 23.55263157894737,
+    "tokens": 6896.511111111111,
+    "multi_call_turns": 0.0,
+    "refused": 0.002680965147453083,
+    "seen_in_failures": [
+     6,
+     7
+    ]
+   },
+   "sqlhard|base low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.13333333333333333,
+     "12": 0.8444444444444444,
+     "16": 1.0,
+     "24": 1.0,
+     "32": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 9.6,
+    "tokens": 1664.9333333333334,
+    "multi_call_turns": 0.0,
+    "refused": 0.0023148148148148147,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlhard|base default + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.0,
+     "12": 0.0,
+     "16": 0.0,
+     "24": 0.4,
+     "32": 0.8
+    },
+    "right": 36,
+    "wrong": 0,
+    "ran_out": 9,
+    "calls_right": 26.63888888888889,
+    "tokens": 7460.511111111111,
+    "multi_call_turns": 0.04462809917355372,
+    "refused": 0.0015735641227380016,
+    "seen_in_failures": [
+     8,
+     9
+    ]
+   },
+   "sqlhard|base low + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.022222222222222223,
+     "8": 0.13333333333333333,
+     "12": 0.8,
+     "16": 0.9333333333333333,
+     "24": 1.0,
+     "32": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 11.488888888888889,
+    "tokens": 1991.5111111111112,
+    "multi_call_turns": 0.07802874743326489,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlhard|trained default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.022222222222222223,
+     "6": 0.13333333333333333,
+     "8": 0.4444444444444444,
+     "12": 0.9333333333333333,
+     "16": 0.9777777777777777,
+     "24": 1.0,
+     "32": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 8.911111111111111,
+    "tokens": 1584.3555555555556,
+    "multi_call_turns": 0.05693069306930693,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlhard|trained low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.022222222222222223,
+     "6": 0.2222222222222222,
+     "8": 0.6,
+     "12": 0.9111111111111111,
+     "16": 0.9111111111111111,
+     "24": 0.9111111111111111,
+     "32": 0.9111111111111111
+    },
+    "right": 41,
+    "wrong": 4,
+    "ran_out": 0,
+    "calls_right": 8.0,
+    "tokens": 1241.888888888889,
+    "multi_call_turns": 0.07848837209302326,
+    "refused": 0.002849002849002849,
+    "seen_in_failures": [
+     0,
+     4
+    ]
+   }
+  },
+  "Scale 1": {
+   "shellagent|base default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.06666666666666667,
+     "12": 0.35555555555555557,
+     "16": 0.8444444444444444,
+     "24": 0.9555555555555556
+    },
+    "right": 43,
+    "wrong": 0,
+    "ran_out": 2,
+    "calls_right": 12.55813953488372,
+    "tokens": 1806.4444444444443,
+    "multi_call_turns": 0.0,
+    "refused": 0.01020408163265306,
+    "seen_in_failures": [
+     1,
+     2
+    ]
+   },
+   "shellagent|base low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.15555555555555556,
+     "6": 0.24444444444444444,
+     "8": 0.5777777777777777,
+     "12": 0.9111111111111111,
+     "16": 1.0,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 7.288888888888889,
+    "tokens": 704.9333333333333,
+    "multi_call_turns": 0.0,
+    "refused": 0.003048780487804878,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "shellagent|base default + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.022222222222222223,
+     "6": 0.15555555555555556,
+     "8": 0.26666666666666666,
+     "12": 0.7333333333333333,
+     "16": 0.9777777777777777,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 12.933333333333334,
+    "tokens": 1826.5555555555557,
+    "multi_call_turns": 0.12869198312236288,
+    "refused": 0.010309278350515464,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "shellagent|base low + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.4666666666666667,
+     "6": 0.8444444444444444,
+     "8": 0.8888888888888888,
+     "12": 0.9777777777777777,
+     "16": 0.9777777777777777,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 7.177777777777778,
+    "tokens": 840.3777777777777,
+    "multi_call_turns": 0.2073170731707317,
+    "refused": 0.015479876160990712,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "shellagent|trained default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.5555555555555556,
+     "6": 0.9111111111111111,
+     "8": 0.9777777777777777,
+     "12": 0.9777777777777777,
+     "16": 0.9777777777777777,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 6.266666666666667,
+    "tokens": 715.9777777777778,
+    "multi_call_turns": 0.19196428571428573,
+    "refused": 0.0035460992907801418,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "shellagent|trained low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.6222222222222222,
+     "6": 0.9555555555555556,
+     "8": 0.9555555555555556,
+     "12": 0.9555555555555556,
+     "16": 0.9555555555555556,
+     "24": 0.9555555555555556
+    },
+    "right": 43,
+    "wrong": 2,
+    "ran_out": 0,
+    "calls_right": 5.0,
+    "tokens": 555.9555555555555,
+    "multi_call_turns": 0.1945945945945946,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     2
+    ]
+   },
+   "sqlagent|base default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.0,
+     "12": 0.24444444444444444,
+     "16": 0.7111111111111111,
+     "24": 0.9777777777777777
+    },
+    "right": 44,
+    "wrong": 0,
+    "ran_out": 1,
+    "calls_right": 13.727272727272727,
+    "tokens": 2297.6,
+    "multi_call_turns": 0.0,
+    "refused": 0.0,
+    "seen_in_failures": [
+     1,
+     1
+    ]
+   },
+   "sqlagent|base low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.08888888888888889,
+     "6": 0.6666666666666666,
+     "8": 0.9333333333333333,
+     "12": 0.9777777777777777,
+     "16": 0.9777777777777777,
+     "24": 0.9777777777777777
+    },
+    "right": 44,
+    "wrong": 1,
+    "ran_out": 0,
+    "calls_right": 4.9772727272727275,
+    "tokens": 599.7777777777778,
+    "multi_call_turns": 0.0,
+    "refused": 0.008928571428571428,
+    "seen_in_failures": [
+     0,
+     1
+    ]
+   },
+   "sqlagent|base default + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.06666666666666667,
+     "12": 0.3333333333333333,
+     "16": 0.7555555555555555,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 14.555555555555555,
+    "tokens": 2305.6666666666665,
+    "multi_call_turns": 0.07120253164556962,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlagent|base low + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.2,
+     "6": 0.6888888888888889,
+     "8": 0.9777777777777777,
+     "12": 1.0,
+     "16": 1.0,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 5.4,
+    "tokens": 627.9555555555555,
+    "multi_call_turns": 0.07751937984496124,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlagent|trained default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.4222222222222222,
+     "6": 0.9333333333333333,
+     "8": 0.9777777777777777,
+     "12": 1.0,
+     "16": 1.0,
+     "24": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 3.8666666666666667,
+    "tokens": 471.73333333333335,
+    "multi_call_turns": 0.03333333333333333,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlagent|trained low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.6888888888888889,
+     "6": 0.9555555555555556,
+     "8": 0.9555555555555556,
+     "12": 0.9555555555555556,
+     "16": 0.9555555555555556,
+     "24": 0.9555555555555556
+    },
+    "right": 43,
+    "wrong": 2,
+    "ran_out": 0,
+    "calls_right": 3.0232558139534884,
+    "tokens": 345.75555555555553,
+    "multi_call_turns": 0.0223463687150838,
+    "refused": 0.007246376811594203,
+    "seen_in_failures": [
+     0,
+     2
+    ]
+   },
+   "shellhard|base default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.0,
+     "12": 0.044444444444444446,
+     "16": 0.2,
+     "24": 0.4444444444444444,
+     "32": 0.7777777777777778
+    },
+    "right": 35,
+    "wrong": 0,
+    "ran_out": 10,
+    "calls_right": 21.485714285714284,
+    "tokens": 8366.066666666668,
+    "multi_call_turns": 0.0,
+    "refused": 0.051305970149253734,
+    "seen_in_failures": [
+     4,
+     10
+    ]
+   },
+   "shellhard|base low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.13333333333333333,
+     "8": 0.4888888888888889,
+     "12": 0.7333333333333333,
+     "16": 0.7555555555555555,
+     "24": 0.7777777777777778,
+     "32": 0.7777777777777778
+    },
+    "right": 35,
+    "wrong": 10,
+    "ran_out": 0,
+    "calls_right": 7.571428571428571,
+    "tokens": 2110.177777777778,
+    "multi_call_turns": 0.0,
+    "refused": 0.0029411764705882353,
+    "seen_in_failures": [
+     0,
+     10
+    ]
+   },
+   "shellhard|base default + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.044444444444444446,
+     "12": 0.15555555555555556,
+     "16": 0.17777777777777778,
+     "24": 0.4666666666666667,
+     "32": 0.6666666666666666
+    },
+    "right": 30,
+    "wrong": 0,
+    "ran_out": 15,
+    "calls_right": 20.5,
+    "tokens": 8788.511111111111,
+    "multi_call_turns": 0.04990583804143126,
+    "refused": 0.05472197705207414,
+    "seen_in_failures": [
+     5,
+     15
+    ]
+   },
+   "shellhard|base low + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.3333333333333333,
+     "6": 0.6222222222222222,
+     "8": 0.6888888888888889,
+     "12": 0.8222222222222222,
+     "16": 0.8444444444444444,
+     "24": 0.8666666666666667,
+     "32": 0.8666666666666667
+    },
+    "right": 39,
+    "wrong": 6,
+    "ran_out": 0,
+    "calls_right": 8.23076923076923,
+    "tokens": 2582.2,
+    "multi_call_turns": 0.19805194805194806,
+    "refused": 0.030690537084398978,
+    "seen_in_failures": [
+     1,
+     6
+    ]
+   },
+   "shellhard|trained default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.3333333333333333,
+     "6": 0.7333333333333333,
+     "8": 0.8222222222222222,
+     "12": 0.8666666666666667,
+     "16": 0.9111111111111111,
+     "24": 0.9111111111111111,
+     "32": 0.9111111111111111
+    },
+    "right": 41,
+    "wrong": 4,
+    "ran_out": 0,
+    "calls_right": 7.780487804878049,
+    "tokens": 2464.4222222222224,
+    "multi_call_turns": 0.24701195219123506,
+    "refused": 0.020527859237536656,
+    "seen_in_failures": [
+     0,
+     4
+    ]
+   },
+   "shellhard|trained low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.35555555555555557,
+     "6": 0.8,
+     "8": 0.8222222222222222,
+     "12": 0.8444444444444444,
+     "16": 0.8444444444444444,
+     "24": 0.8444444444444444,
+     "32": 0.8444444444444444
+    },
+    "right": 38,
+    "wrong": 7,
+    "ran_out": 0,
+    "calls_right": 6.105263157894737,
+    "tokens": 1789.1333333333334,
+    "multi_call_turns": 0.18433179723502305,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     7
+    ]
+   },
+   "sqlhard|base default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.0,
+     "12": 0.0,
+     "16": 0.0,
+     "24": 0.37777777777777777,
+     "32": 0.8444444444444444
+    },
+    "right": 38,
+    "wrong": 0,
+    "ran_out": 7,
+    "calls_right": 23.55263157894737,
+    "tokens": 6896.511111111111,
+    "multi_call_turns": 0.0,
+    "refused": 0.002680965147453083,
+    "seen_in_failures": [
+     6,
+     7
+    ]
+   },
+   "sqlhard|base low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.13333333333333333,
+     "12": 0.8444444444444444,
+     "16": 1.0,
+     "24": 1.0,
+     "32": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 9.6,
+    "tokens": 1664.9333333333334,
+    "multi_call_turns": 0.0,
+    "refused": 0.0023148148148148147,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlhard|base default + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.0,
+     "8": 0.0,
+     "12": 0.0,
+     "16": 0.0,
+     "24": 0.4,
+     "32": 0.8
+    },
+    "right": 36,
+    "wrong": 0,
+    "ran_out": 9,
+    "calls_right": 26.63888888888889,
+    "tokens": 7460.511111111111,
+    "multi_call_turns": 0.04462809917355372,
+    "refused": 0.0015735641227380016,
+    "seen_in_failures": [
+     8,
+     9
+    ]
+   },
+   "sqlhard|base low + batch": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.0,
+     "6": 0.022222222222222223,
+     "8": 0.13333333333333333,
+     "12": 0.8,
+     "16": 0.9333333333333333,
+     "24": 1.0,
+     "32": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 11.488888888888889,
+    "tokens": 1991.5111111111112,
+    "multi_call_turns": 0.07802874743326489,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlhard|trained default": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.022222222222222223,
+     "6": 0.13333333333333333,
+     "8": 0.4444444444444444,
+     "12": 0.9333333333333333,
+     "16": 0.9777777777777777,
+     "24": 1.0,
+     "32": 1.0
+    },
+    "right": 45,
+    "wrong": 0,
+    "ran_out": 0,
+    "calls_right": 8.911111111111111,
+    "tokens": 1584.3555555555556,
+    "multi_call_turns": 0.05693069306930693,
+    "refused": 0.0,
+    "seen_in_failures": [
+     0,
+     0
+    ]
+   },
+   "sqlhard|trained low": {
+    "n": 45,
+    "api_errors": 0,
+    "acc": {
+     "4": 0.022222222222222223,
+     "6": 0.2222222222222222,
+     "8": 0.6,
+     "12": 0.9111111111111111,
+     "16": 0.9111111111111111,
+     "24": 0.9111111111111111,
+     "32": 0.9111111111111111
+    },
+    "right": 41,
+    "wrong": 4,
+    "ran_out": 0,
+    "calls_right": 8.0,
+    "tokens": 1241.888888888889,
+    "multi_call_turns": 0.07848837209302326,
+    "refused": 0.002849002849002849,
+    "seen_in_failures": [
+     0,
+     4
+    ]
+   }
+  }
+ },
+ "checks": [
+  {
+   "check": "T1",
+   "claim": "acc@24 at least base default's",
+   "family": "shellagent",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.0444444444444444,
+   "a": 1.0,
+   "b": 0.9555555555555556,
+   "lo": 0.0,
+   "hi": 0.0888888888888889,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.0444444444444444,
+     "a": 1.0,
+     "b": 0.9555555555555556,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T1",
+   "claim": "acc@24 at least base default's",
+   "family": "sqlagent",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.022222222222222254,
+   "a": 1.0,
+   "b": 0.9777777777777777,
+   "lo": 0.0,
+   "hi": 0.06666666666666665,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.022222222222222254,
+     "a": 1.0,
+     "b": 0.9777777777777777,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T1",
+   "claim": "acc@24 at least base default's",
+   "family": "shellhard",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.4666666666666667,
+   "a": 0.9111111111111111,
+   "b": 0.4444444444444444,
+   "lo": 0.22916666666666663,
+   "hi": 0.6666666666666666,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.4666666666666667,
+     "a": 0.9111111111111111,
+     "b": 0.4444444444444444,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T1",
+   "claim": "acc@24 at least base default's",
+   "family": "sqlhard",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.6222222222222222,
+   "a": 1.0,
+   "b": 0.37777777777777777,
+   "lo": 0.3555555555555555,
+   "hi": 0.8444444444444444,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.6222222222222222,
+     "a": 1.0,
+     "b": 0.37777777777777777,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T1",
+   "claim": "output tokens per task at most half of base default's",
+   "family": "shellagent",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.39634641407307175,
+   "a": 715.9777777777778,
+   "b": 1806.4444444444443,
+   "lo": 0.3377463501754823,
+   "hi": 0.4487551506006616,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.39634641407307175,
+     "a": 715.9777777777778,
+     "b": 1806.4444444444443,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T1",
+   "claim": "output tokens per task at most half of base default's",
+   "family": "sqlagent",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.20531569173630457,
+   "a": 471.73333333333335,
+   "b": 2297.6,
+   "lo": 0.17352203754077888,
+   "hi": 0.2379071187910074,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.20531569173630457,
+     "a": 471.73333333333335,
+     "b": 2297.6,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T1",
+   "claim": "output tokens per task at most half of base default's",
+   "family": "shellhard",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.29457358163799263,
+   "a": 2464.4222222222224,
+   "b": 8366.066666666668,
+   "lo": 0.2567621241609406,
+   "hi": 0.33672705615336945,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.29457358163799263,
+     "a": 2464.4222222222224,
+     "b": 8366.066666666668,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T1",
+   "claim": "output tokens per task at most half of base default's",
+   "family": "sqlhard",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.22973290842712743,
+   "a": 1584.3555555555556,
+   "b": 6896.511111111111,
+   "lo": 0.22061699325537776,
+   "hi": 0.23833487877996742,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.22973290842712743,
+     "a": 1584.3555555555556,
+     "b": 6896.511111111111,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T1",
+   "claim": "calls when right at most half of base default's",
+   "family": "shellagent",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.49901234567901237,
+   "a": 6.266666666666667,
+   "b": 12.55813953488372,
+   "lo": 0.4540583136327817,
+   "hi": 0.5501709401709401,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.49901234567901237,
+     "a": 6.266666666666667,
+     "b": 12.55813953488372,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS (within noise)"
+  },
+  {
+   "check": "T1",
+   "claim": "calls when right at most half of base default's",
+   "family": "sqlagent",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.2816777041942605,
+   "a": 3.8666666666666667,
+   "b": 13.727272727272727,
+   "lo": 0.24552845528455286,
+   "hi": 0.3252032520325204,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.2816777041942605,
+     "a": 3.8666666666666667,
+     "b": 13.727272727272727,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T1",
+   "claim": "calls when right at most half of base default's",
+   "family": "shellhard",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.3621237675142709,
+   "a": 7.780487804878049,
+   "b": 21.485714285714284,
+   "lo": 0.3227288488210818,
+   "hi": 0.4029592909719093,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.3621237675142709,
+     "a": 7.780487804878049,
+     "b": 21.485714285714284,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T1",
+   "claim": "calls when right at most half of base default's",
+   "family": "sqlhard",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.37834885164494103,
+   "a": 8.911111111111111,
+   "b": 23.55263157894737,
+   "lo": 0.35097040271712754,
+   "hi": 0.4084766584766585,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.37834885164494103,
+     "a": 8.911111111111111,
+     "b": 23.55263157894737,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T2",
+   "claim": "acc@8 at least base low's",
+   "family": "shellagent",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.4,
+   "a": 0.9777777777777777,
+   "b": 0.5777777777777777,
+   "lo": 0.3111111111111111,
+   "hi": 0.48888888888888893,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.4,
+     "a": 0.9777777777777777,
+     "b": 0.5777777777777777,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T2",
+   "claim": "acc@8 at least base low's",
+   "family": "sqlagent",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.0444444444444444,
+   "a": 0.9777777777777777,
+   "b": 0.9333333333333333,
+   "lo": 0.0,
+   "hi": 0.0888888888888889,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.0444444444444444,
+     "a": 0.9777777777777777,
+     "b": 0.9333333333333333,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T2",
+   "claim": "acc@8 at least base low's",
+   "family": "shellhard",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.3333333333333333,
+   "a": 0.8222222222222222,
+   "b": 0.4888888888888889,
+   "lo": 0.15555555555555556,
+   "hi": 0.5,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.3333333333333333,
+     "a": 0.8222222222222222,
+     "b": 0.4888888888888889,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T2",
+   "claim": "acc@8 at least base low's",
+   "family": "sqlhard",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.3111111111111111,
+   "a": 0.4444444444444444,
+   "b": 0.13333333333333333,
+   "lo": 0.09523809523809523,
+   "hi": 0.5238095238095238,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.3111111111111111,
+     "a": 0.4444444444444444,
+     "b": 0.13333333333333333,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@6 at least base low's + 10 points",
+   "family": "shellagent",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.6666666666666666,
+   "a": 0.9111111111111111,
+   "b": 0.24444444444444444,
+   "lo": 0.4888888888888889,
+   "hi": 0.8444444444444444,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.6666666666666666,
+     "a": 0.9111111111111111,
+     "b": 0.24444444444444444,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@6 at least base low's + 10 points",
+   "family": "sqlagent",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.2666666666666667,
+   "a": 0.9333333333333333,
+   "b": 0.6666666666666666,
+   "lo": 0.1333333333333333,
+   "hi": 0.4,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.2666666666666667,
+     "a": 0.9333333333333333,
+     "b": 0.6666666666666666,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@6 at least base low's + 10 points",
+   "family": "shellhard",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.6,
+   "a": 0.7333333333333333,
+   "b": 0.13333333333333333,
+   "lo": 0.4375,
+   "hi": 0.7555555555555555,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.6,
+     "a": 0.7333333333333333,
+     "b": 0.13333333333333333,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@6 at least base low's + 10 points",
+   "family": "sqlhard",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.13333333333333333,
+   "a": 0.13333333333333333,
+   "b": 0.0,
+   "lo": 0.041666666666666664,
+   "hi": 0.22916666666666666,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.13333333333333333,
+     "a": 0.13333333333333333,
+     "b": 0.0,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS (within noise)"
+  },
+  {
+   "check": "Plan B",
+   "claim": "output tokens per task no higher than base low's",
+   "family": "shellagent",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 11.04444444444448,
+   "a": 715.9777777777778,
+   "b": 704.9333333333333,
+   "lo": -58.6444444444445,
+   "hi": 69.28888888888889,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 11.04444444444448,
+     "a": 715.9777777777778,
+     "b": 704.9333333333333,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "FAIL (within noise)"
+  },
+  {
+   "check": "Plan B",
+   "claim": "output tokens per task no higher than base low's",
+   "family": "sqlagent",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": -128.04444444444448,
+   "a": 471.73333333333335,
+   "b": 599.7777777777778,
+   "lo": -209.22222222222229,
+   "hi": -57.22222222222217,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": -128.04444444444448,
+     "a": 471.73333333333335,
+     "b": 599.7777777777778,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "output tokens per task no higher than base low's",
+   "family": "shellhard",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 354.2444444444445,
+   "a": 2464.4222222222224,
+   "b": 2110.177777777778,
+   "lo": 142.80952380952408,
+   "hi": 567.2444444444445,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 354.2444444444445,
+     "a": 2464.4222222222224,
+     "b": 2110.177777777778,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "FAIL"
+  },
+  {
+   "check": "Plan B",
+   "claim": "output tokens per task no higher than base low's",
+   "family": "sqlhard",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": -80.57777777777778,
+   "a": 1584.3555555555556,
+   "b": 1664.9333333333334,
+   "lo": -222.5,
+   "hi": 57.91666666666674,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": -80.57777777777778,
+     "a": 1584.3555555555556,
+     "b": 1664.9333333333334,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS (within noise)"
+  },
+  {
+   "check": "Plan B",
+   "claim": "trained low beats base low at acc@4",
+   "family": "shellagent",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.4666666666666667,
+   "a": 0.6222222222222222,
+   "b": 0.15555555555555556,
+   "lo": 0.2888888888888889,
+   "hi": 0.6888888888888889,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.4666666666666667,
+     "a": 0.6222222222222222,
+     "b": 0.15555555555555556,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "trained low beats base low at acc@4",
+   "family": "sqlagent",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.6,
+   "a": 0.6888888888888889,
+   "b": 0.08888888888888889,
+   "lo": 0.5111111111111111,
+   "hi": 0.6666666666666667,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.6,
+     "a": 0.6888888888888889,
+     "b": 0.08888888888888889,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "trained low beats base low at acc@4",
+   "family": "shellhard",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.35555555555555557,
+   "a": 0.35555555555555557,
+   "b": 0.0,
+   "lo": 0.08333333333333333,
+   "hi": 0.6666666666666666,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.35555555555555557,
+     "a": 0.35555555555555557,
+     "b": 0.0,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "trained low beats base low at acc@4",
+   "family": "sqlhard",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.022222222222222223,
+   "a": 0.022222222222222223,
+   "b": 0.0,
+   "lo": 0.0,
+   "hi": 0.06666666666666667,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.022222222222222223,
+     "a": 0.022222222222222223,
+     "b": 0.0,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS (within noise)"
+  },
+  {
+   "check": "Plan B",
+   "claim": "trained low beats base low at acc@6",
+   "family": "shellagent",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.7111111111111111,
+   "a": 0.9555555555555556,
+   "b": 0.24444444444444444,
+   "lo": 0.5333333333333333,
+   "hi": 0.8888888888888888,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.7111111111111111,
+     "a": 0.9555555555555556,
+     "b": 0.24444444444444444,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "trained low beats base low at acc@6",
+   "family": "sqlagent",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.288888888888889,
+   "a": 0.9555555555555556,
+   "b": 0.6666666666666666,
+   "lo": 0.0888888888888889,
+   "hi": 0.4666666666666667,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.288888888888889,
+     "a": 0.9555555555555556,
+     "b": 0.6666666666666666,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "trained low beats base low at acc@6",
+   "family": "shellhard",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.6666666666666667,
+   "a": 0.8,
+   "b": 0.13333333333333333,
+   "lo": 0.37777777777777777,
+   "hi": 0.875,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.6666666666666667,
+     "a": 0.8,
+     "b": 0.13333333333333333,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "trained low beats base low at acc@6",
+   "family": "sqlhard",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.2222222222222222,
+   "a": 0.2222222222222222,
+   "b": 0.0,
+   "lo": 0.10256410256410256,
+   "hi": 0.3333333333333333,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.2222222222222222,
+     "a": 0.2222222222222222,
+     "b": 0.0,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@24 within 3 points of base default",
+   "family": "shellagent",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.0444444444444444,
+   "a": 1.0,
+   "b": 0.9555555555555556,
+   "lo": 0.0,
+   "hi": 0.0888888888888889,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.0444444444444444,
+     "a": 1.0,
+     "b": 0.9555555555555556,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@24 within 3 points of base default",
+   "family": "sqlagent",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.022222222222222254,
+   "a": 1.0,
+   "b": 0.9777777777777777,
+   "lo": 0.0,
+   "hi": 0.06666666666666665,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.022222222222222254,
+     "a": 1.0,
+     "b": 0.9777777777777777,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@24 within 3 points of base default",
+   "family": "shellhard",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.4666666666666667,
+   "a": 0.9111111111111111,
+   "b": 0.4444444444444444,
+   "lo": 0.22916666666666663,
+   "hi": 0.6666666666666666,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.4666666666666667,
+     "a": 0.9111111111111111,
+     "b": 0.4444444444444444,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@24 within 3 points of base default",
+   "family": "sqlhard",
+   "setting": "trained default",
+   "baseline": "base default",
+   "point": 0.6222222222222222,
+   "a": 1.0,
+   "b": 0.37777777777777777,
+   "lo": 0.3555555555555555,
+   "hi": 0.8444444444444444,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.6222222222222222,
+     "a": 1.0,
+     "b": 0.37777777777777777,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@24 within 3 points of base low",
+   "family": "shellagent",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.0,
+   "a": 1.0,
+   "b": 1.0,
+   "lo": 0.0,
+   "hi": 0.0,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.0,
+     "a": 1.0,
+     "b": 1.0,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@24 within 3 points of base low",
+   "family": "sqlagent",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.022222222222222254,
+   "a": 1.0,
+   "b": 0.9777777777777777,
+   "lo": 0.0,
+   "hi": 0.06666666666666665,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.022222222222222254,
+     "a": 1.0,
+     "b": 0.9777777777777777,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@24 within 3 points of base low",
+   "family": "shellhard",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.1333333333333333,
+   "a": 0.9111111111111111,
+   "b": 0.7777777777777778,
+   "lo": 0.0444444444444444,
+   "hi": 0.22916666666666674,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.1333333333333333,
+     "a": 0.9111111111111111,
+     "b": 0.7777777777777778,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "Plan B",
+   "claim": "acc@24 within 3 points of base low",
+   "family": "sqlhard",
+   "setting": "trained default",
+   "baseline": "base low",
+   "point": 0.0,
+   "a": 1.0,
+   "b": 1.0,
+   "lo": 0.0,
+   "hi": 0.0,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.0,
+     "a": 1.0,
+     "b": 1.0,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T4",
+   "claim": "acc@8 at least base low + batch prompt's",
+   "family": "shellagent",
+   "setting": "trained default",
+   "baseline": "base low + batch",
+   "point": 0.0888888888888889,
+   "a": 0.9777777777777777,
+   "b": 0.8888888888888888,
+   "lo": 0.0,
+   "hi": 0.1777777777777778,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.0888888888888889,
+     "a": 0.9777777777777777,
+     "b": 0.8888888888888888,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "TIE (interval holds 0)"
+  },
+  {
+   "check": "T4",
+   "claim": "acc@8 at least base low + batch prompt's",
+   "family": "sqlagent",
+   "setting": "trained default",
+   "baseline": "base low + batch",
+   "point": 0.0,
+   "a": 0.9777777777777777,
+   "b": 0.9777777777777777,
+   "lo": -0.06666666666666665,
+   "hi": 0.06666666666666665,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.0,
+     "a": 0.9777777777777777,
+     "b": 0.9777777777777777,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "TIE (interval holds 0)"
+  },
+  {
+   "check": "T4",
+   "claim": "acc@8 at least base low + batch prompt's",
+   "family": "shellhard",
+   "setting": "trained default",
+   "baseline": "base low + batch",
+   "point": 0.1333333333333333,
+   "a": 0.8222222222222222,
+   "b": 0.6888888888888889,
+   "lo": -0.023809523809523836,
+   "hi": 0.3333333333333333,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.1333333333333333,
+     "a": 0.8222222222222222,
+     "b": 0.6888888888888889,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "TIE (interval holds 0)"
+  },
+  {
+   "check": "T4",
+   "claim": "acc@8 at least base low + batch prompt's",
+   "family": "sqlhard",
+   "setting": "trained default",
+   "baseline": "base low + batch",
+   "point": 0.3111111111111111,
+   "a": 0.4444444444444444,
+   "b": 0.13333333333333333,
+   "lo": 0.1794871794871795,
+   "hi": 0.4444444444444444,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.3111111111111111,
+     "a": 0.4444444444444444,
+     "b": 0.13333333333333333,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T4",
+   "claim": "output tokens per task no higher than base low + batch prompt's",
+   "family": "shellagent",
+   "setting": "trained default",
+   "baseline": "base low + batch",
+   "point": -124.39999999999998,
+   "a": 715.9777777777778,
+   "b": 840.3777777777777,
+   "lo": -289.4,
+   "hi": 19.31111111111113,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": -124.39999999999998,
+     "a": 715.9777777777778,
+     "b": 840.3777777777777,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS (within noise)"
+  },
+  {
+   "check": "T4",
+   "claim": "output tokens per task no higher than base low + batch prompt's",
+   "family": "sqlagent",
+   "setting": "trained default",
+   "baseline": "base low + batch",
+   "point": -156.22222222222217,
+   "a": 471.73333333333335,
+   "b": 627.9555555555555,
+   "lo": -272.31111111111113,
+   "hi": -40.133333333333326,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": -156.22222222222217,
+     "a": 471.73333333333335,
+     "b": 627.9555555555555,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T4",
+   "claim": "output tokens per task no higher than base low + batch prompt's",
+   "family": "shellhard",
+   "setting": "trained default",
+   "baseline": "base low + batch",
+   "point": -117.77777777777737,
+   "a": 2464.4222222222224,
+   "b": 2582.2,
+   "lo": -230.0,
+   "hi": 19.6875,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": -117.77777777777737,
+     "a": 2464.4222222222224,
+     "b": 2582.2,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS (within noise)"
+  },
+  {
+   "check": "T4",
+   "claim": "output tokens per task no higher than base low + batch prompt's",
+   "family": "sqlhard",
+   "setting": "trained default",
+   "baseline": "base low + batch",
+   "point": -407.15555555555557,
+   "a": 1584.3555555555556,
+   "b": 1991.5111111111112,
+   "lo": -549.8333333333333,
+   "hi": -260.9375,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": -407.15555555555557,
+     "a": 1584.3555555555556,
+     "b": 1991.5111111111112,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T5",
+   "claim": "acc@6 at least base low's",
+   "family": "shellagent",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.7111111111111111,
+   "a": 0.9555555555555556,
+   "b": 0.24444444444444444,
+   "lo": 0.5333333333333333,
+   "hi": 0.8888888888888888,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.7111111111111111,
+     "a": 0.9555555555555556,
+     "b": 0.24444444444444444,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T5",
+   "claim": "acc@6 at least base low's",
+   "family": "sqlagent",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.288888888888889,
+   "a": 0.9555555555555556,
+   "b": 0.6666666666666666,
+   "lo": 0.0888888888888889,
+   "hi": 0.4666666666666667,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.288888888888889,
+     "a": 0.9555555555555556,
+     "b": 0.6666666666666666,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T5",
+   "claim": "acc@6 at least base low's",
+   "family": "shellhard",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.6666666666666667,
+   "a": 0.8,
+   "b": 0.13333333333333333,
+   "lo": 0.37777777777777777,
+   "hi": 0.875,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.6666666666666667,
+     "a": 0.8,
+     "b": 0.13333333333333333,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T5",
+   "claim": "acc@6 at least base low's",
+   "family": "sqlhard",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.2222222222222222,
+   "a": 0.2222222222222222,
+   "b": 0.0,
+   "lo": 0.10256410256410256,
+   "hi": 0.3333333333333333,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.2222222222222222,
+     "a": 0.2222222222222222,
+     "b": 0.0,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T5",
+   "claim": "acc@8 at least base low's",
+   "family": "shellagent",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.3777777777777779,
+   "a": 0.9555555555555556,
+   "b": 0.5777777777777777,
+   "lo": 0.28888888888888886,
+   "hi": 0.4444444444444445,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.3777777777777779,
+     "a": 0.9555555555555556,
+     "b": 0.5777777777777777,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T5",
+   "claim": "acc@8 at least base low's",
+   "family": "sqlagent",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.022222222222222254,
+   "a": 0.9555555555555556,
+   "b": 0.9333333333333333,
+   "lo": -0.04444444444444451,
+   "hi": 0.0888888888888889,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.022222222222222254,
+     "a": 0.9555555555555556,
+     "b": 0.9333333333333333,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS (within noise)"
+  },
+  {
+   "check": "T5",
+   "claim": "acc@8 at least base low's",
+   "family": "shellhard",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.3333333333333333,
+   "a": 0.8222222222222222,
+   "b": 0.4888888888888889,
+   "lo": 0.08333333333333337,
+   "hi": 0.5777777777777777,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.3333333333333333,
+     "a": 0.8222222222222222,
+     "b": 0.4888888888888889,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T5",
+   "claim": "acc@8 at least base low's",
+   "family": "sqlhard",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.4666666666666667,
+   "a": 0.6,
+   "b": 0.13333333333333333,
+   "lo": 0.3333333333333333,
+   "hi": 0.6000000000000001,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.4666666666666667,
+     "a": 0.6,
+     "b": 0.13333333333333333,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "check": "T5",
+   "claim": "wrong-answer rate at most base low's + 5 points",
+   "family": "shellagent",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.044444444444444446,
+   "a": 0.044444444444444446,
+   "b": 0.0,
+   "lo": 0.0,
+   "hi": 0.08888888888888889,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.044444444444444446,
+     "a": 0.044444444444444446,
+     "b": 0.0,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS (within noise)"
+  },
+  {
+   "check": "T5",
+   "claim": "wrong-answer rate at most base low's + 5 points",
+   "family": "sqlagent",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.022222222222222223,
+   "a": 0.044444444444444446,
+   "b": 0.022222222222222223,
+   "lo": 0.0,
+   "hi": 0.06666666666666667,
+   "worlds": 5,
+   "per_scale": [
+    {
+     "point": 0.022222222222222223,
+     "a": 0.044444444444444446,
+     "b": 0.022222222222222223,
+     "worlds": 5
+    },
+    {}
+   ],
+   "verdict": "PASS (within noise)"
+  },
+  {
+   "check": "T5",
+   "claim": "wrong-answer rate at most base low's + 5 points",
+   "family": "shellhard",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": -0.06666666666666665,
+   "a": 0.15555555555555556,
+   "b": 0.2222222222222222,
+   "lo": -0.22222222222222224,
+   "hi": 0.06666666666666667,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": -0.06666666666666665,
+     "a": 0.15555555555555556,
+     "b": 0.2222222222222222,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "PASS (within noise)"
+  },
+  {
+   "check": "T5",
+   "claim": "wrong-answer rate at most base low's + 5 points",
+   "family": "sqlhard",
+   "setting": "trained low",
+   "baseline": "base low",
+   "point": 0.08888888888888889,
+   "a": 0.08888888888888889,
+   "b": 0.0,
+   "lo": 0.0,
+   "hi": 0.17777777777777778,
+   "worlds": 8,
+   "per_scale": [
+    {
+     "point": 0.08888888888888889,
+     "a": 0.08888888888888889,
+     "b": 0.0,
+     "worlds": 8
+    },
+    {}
+   ],
+   "verdict": "FAIL (within noise)"
+  }
+ ],
+ "notes": [
+  "base/easy_s4: no results yet",
+  "base/hard_s4: no results yet",
+  "rft-r2/easy_s4: no results yet",
+  "rft-r2/hard_s4: no results yet"
+ ]
+}

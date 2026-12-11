@@ -22,7 +22,7 @@ On one GPU node with vLLM, from the repository root, with no tokens:
 bash projects/glimmer_auditor/scripts/judge_eval.sh          # downloads the public adapter, serves, scores, reports
 ```
 
-Outputs go to `$JUDGE_OUT` (default `/tmp/glimmer_auditor_eval`), outside the repository; the default run is one held-out seed (about 1 hour): `$JUDGE_OUT/rerun/report-rft-r2.md`; add `full` for all 8 seeds (hours): `$JUDGE_OUT/final/`. The general-skills job (MATH-500, IFEval) needs `datasets` and `lm-eval[ifeval]`; without them it is skipped with a warning and those two points are not reproduced.
+Outputs go to `$JUDGE_OUT` (default `/tmp/glimmer_auditor_eval`), outside the repository; the default run is one held-out seed (28 minutes of scoring against a running server, plus server start-up): `$JUDGE_OUT/rerun/report-rft-r2.md`; add `full` for all 8 seeds (hours): `$JUDGE_OUT/final/`. The general-skills job (MATH-500, IFEval) needs `datasets` and `lm-eval[ifeval]`; without them it is skipped with a warning and those two points are not reproduced.
 
 Or step by step on Modal:
 

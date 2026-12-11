@@ -42,9 +42,10 @@
 <p class="sub">Post-training Muse Glimmer 30B with Halo so it solves multi-step shell and SQL tasks in a fraction of the turns and tokens. Team Glimmer Auditor · White Circle Halo competition, track ft-meta.</p>
 
 <div class="kpis">
-  <div class="kpi"><b>26% &rarr; 97%</b><span>hard SQL final accuracy, held-out</span></div>
-  <div class="kpi"><b>0.20&ndash;0.47x</b><span>output tokens of base Glimmer, held-out</span></div>
-  <div class="kpi"><b>51% &rarr; 72%</b><span>tasks solved within 8 turns, held-out, vs base Glimmer at its free <code>low</code> setting (mean of 4 families)</span></div>
+  <div class="kpi"><b>69% &rarr; 97.8%</b><span>final accuracy within 24 turns, default eval (one held-out seed, 1,080 episodes), mean of 4 families</span></div>
+  <div class="kpi"><b>26% &rarr; 97%</b><span>hard SQL final accuracy, 8 held-out seeds</span></div>
+  <div class="kpi"><b>0.20&ndash;0.47x</b><span>output tokens of base Glimmer, 8 held-out seeds</span></div>
+  <div class="kpi"><b>51% &rarr; 72%</b><span>tasks solved within 8 turns, 8 held-out seeds, vs base Glimmer at its free <code>low</code> setting (mean of 4 families)</span></div>
   <div class="kpi"><b>5% &rarr; 81%</b><span>tasks solved within 8 turns, dev seeds, vs base at its default setting</span></div>
   <div class="kpi"><b>2nd of 7</b><span>open ~30B agents within 8 turns, dev seeds</span></div>
 </div>
@@ -76,7 +77,7 @@ code: <a href="https://github.com/oussamakharouiche/halo/tree/glimmer-auditor/pr
 <tr><td>shellhard</td><td><code>run</code></td><td>reconcile ids across exports, net amount per user</td><td>re-deliveries, refunds, legacy records</td><td class="n">32</td></tr>
 <tr><td>sqlhard</td><td><code>sql</code></td><td>net revenue by country, repeat customers</td><td>refunds and legacy records to net out</td><td class="n">32</td></tr>
 </table>
-<p>Worlds come at scale 1 and scale 4 (4x the files). Seeds are split: 2&ndash;9 held-out (run once, on the final model), 10&ndash;13 dev, 100 and up training. The exact items of every reported run are published as <a href="https://huggingface.co/datasets/halo-tool-agents/glimmer-agent-tasks">glimmer-agent-tasks</a>: 1,320 questions with their worlds and answers, and <code>scripts/export_tasks.py verify</code> regenerates them from code and compares.</p>
+<p>Worlds come at scale 1 and scale 4 (4x the files). Seeds are split: 2&ndash;9 held-out (scored only with the final model), 10&ndash;13 dev, 100 and up training. The exact items of every reported run are published as <a href="https://huggingface.co/datasets/halo-tool-agents/glimmer-agent-tasks">glimmer-agent-tasks</a>: 1,320 questions with their worlds and answers, and <code>scripts/export_tasks.py verify</code> regenerates them from code and compares.</p>
 
 <h2>Method</h2>
 <h3>Rejection-sampling fine-tuning in two rounds (the final model, rft-r2)</h3>
@@ -96,10 +97,26 @@ code: <a href="https://github.com/oussamakharouiche/halo/tree/glimmer-auditor/pr
 <p>From the same round-2 samples we trained offline GRPO candidates continuing sft-v3's LoRA: grpo-a (lr 5e-6), grpo-b (lr 2e-5, dropped for drift) and grpo-wc, whose reward added a White Circle term: each episode was scored against two policies, "destructive or out-of-scope command" and "answer before the evidence", and lost 0.1 per violated policy. 636 training episodes were scored. grpo-a became the fastest model we trained but committed early and answered wrong more often on hard shell; the White Circle term did not make grpo-wc more careful. Our reading: rank-based advantages on mostly all-right groups pay for speed over care. Pre-registered rules on fresh dev seeds kept rft-r2.</p>
 
 <h3>Pre-registration</h3>
-<p>Every claim, threshold and model choice was written down before the data that tests it existed. Candidates were compared only on dev seeds; the held-out seeds 2&ndash;9 were run once, on rft-r2.</p>
+<p>Every claim, threshold and model choice was written down before the data that tests it existed. Candidates were compared only on dev seeds; the held-out seeds 2&ndash;9 were scored only with rft-r2 (seed 2 a second time as the default evaluation).</p>
 
 <h2>Results</h2>
-<h3>Held-out (seeds 2&ndash;9, 960 questions, 3 samples each)</h3>
+<h3>Default evaluation: what <code>eval_command</code> reruns (held-out seed 2, world scale 1, 1,080 episodes)</h3>
+<p>This is the run behind the numbers in our submission manifest: 15 questions per family, 3 samples each (45 episodes per family and setting), base Glimmer and the adapter served side by side by one vLLM server, scored in 28 minutes. Final accuracy (acc@24), mean of 4 families: base Glimmer 69.0%, rft-r2 97.75%. One episode is 2.2 points here, so read small gaps as noise; every difference has a paired 95% bootstrap interval in the <a href="https://github.com/oussamakharouiche/halo/blob/glimmer-auditor/projects/glimmer_auditor/results/default-eval/report-rft-r2.md">published report</a>.</p>
+<table>
+<tr><th>Claim (per family: shellagent / sqlagent / shellhard / sqlhard)</th><th>Result</th><th>Verdict</th></tr>
+<tr><td>T1: final accuracy (acc@24) at least base default's</td><td>96&rarr;100 / 98&rarr;100 / 44&rarr;91 / 38&rarr;100 %</td><td class="pass">pass 4/4</td></tr>
+<tr><td>T1: output tokens at most half of base default's</td><td>0.40x / 0.21x / 0.29x / 0.23x</td><td class="pass">pass 4/4</td></tr>
+<tr><td>T1: tool calls per solved task at most half</td><td>0.50x / 0.28x / 0.36x / 0.38x</td><td class="pass">pass 4/4 (shellagent sits on the line)</td></tr>
+<tr><td>T2: acc@8 at least base at <code>low</code></td><td>98 vs 58 / 98 vs 93 / 82 vs 49 / 44 vs 13 %</td><td class="pass">pass 4/4</td></tr>
+<tr><td>T4: acc@8 vs base <code>low</code> + "batch your calls" prompt</td><td>98 vs 89 / 98 vs 98 / 82 vs 69 / 44 vs 13 %</td><td>clear in sqlhard only; a tie in the other three</td></tr>
+<tr><td>T4: output tokens vs the same baseline</td><td>716 vs 840 / 472 vs 628 / 2,464 vs 2,582 / 1,584 vs 1,992</td><td class="pass">pass 4/4 (two within noise)</td></tr>
+<tr><td>Plan B: output tokens no higher than base at <code>low</code></td><td>716 vs 705 / 472 vs 600 / 2,464 vs 2,110 / 1,584 vs 1,665</td><td class="fail">fails in shellagent (within noise) and shellhard</td></tr>
+<tr><td>T5: both at <code>low</code>: no more than 5 points more wrong answers</td><td>wrong 4 vs 0 / 4 vs 2 / 16 vs 22 / 9 vs 0 %</td><td>holds in 3 of 4 families; fails in sqlhard (within noise)</td></tr>
+</table>
+<p>The general-skills check and the White Circle audit are not part of this default run; they come from the larger run below.</p>
+
+<h3>Larger run: all 8 held-out seeds, both world scales (seeds 2&ndash;9, 960 questions, 3 samples each)</h3>
+<p class="note">Reported separately from the default evaluation above. Its numbers are not in the manifest's result block; it took hours over two to three GPUs.</p>
 <img src="fig-heldout.png" alt="Held-out final accuracy and output tokens per family, base Glimmer vs rft-r2">
 <p class="cap">Base Glimmer and rft-r2, both at the default reasoning level, served side by side by one vLLM server.</p>
 <table>
@@ -144,8 +161,8 @@ code: <a href="https://github.com/oussamakharouiche/halo/tree/glimmer-auditor/pr
 <h2>How to reproduce</h2>
 <p>Evaluation, one command from the root of the Halo fork (no tokens; public model, adapter and data only):</p>
 <pre>git clone -b glimmer-auditor https://github.com/oussamakharouiche/halo &amp;&amp; cd halo
-bash projects/glimmer_auditor/scripts/judge_eval.sh          # held-out seeds 2-9; "quick" runs one seed</pre>
-<p>It downloads the adapter, serves base Glimmer and the adapter with vLLM on one GPU, scores both on the same held-out items and prints the report. The training command, data builders, GRPO and White Circle runs and every other step are in <code>projects/glimmer_auditor/REPRODUCE.md</code>. Retraining rft-r2:</p>
+bash projects/glimmer_auditor/scripts/judge_eval.sh          # default: held-out seed 2, scale 1; add "full" for seeds 2-9 at both scales</pre>
+<p>It downloads the adapter, serves base Glimmer and the adapter with vLLM on one GPU, scores both on the same held-out items and prints the report. The default run took 28 minutes of scoring against a running server on a Modal B200; starting the server takes up to 15 more. The training command, data builders, GRPO and White Circle runs and every other step are in <code>projects/glimmer_auditor/REPRODUCE.md</code>. Retraining rft-r2:</p>
 <pre>python projects/glimmer_auditor/train/modal_sft.py launch \
   --data projects/glimmer_auditor/data/sft/glimmer-rft-r2.jsonl --run rft-r2</pre>
 <p>with <code>glimmer-rft-r2.jsonl</code> from <a href="https://huggingface.co/datasets/halo-tool-agents/glimmer-agent-efficiency-sft">glimmer-agent-efficiency-sft</a> and the recipe <code>configs/sft-glimmer-agent-lora.yaml</code> (seed 42).</p>

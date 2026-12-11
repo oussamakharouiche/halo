@@ -45,8 +45,7 @@ description: >-
   prompt. Along the way we found and fixed two Halo issues that silently
   change what is trained: Halo 1.3.0 in the training image masks every model-turn segment but the last (our
   launcher overlays the checkout's Halo), and offline GRPO trains on tool outputs (our tool-output mask). Every claim,
-  threshold and model choice was registered before its data existed; the held-out seeds were run once, on the final
-  model only.
+  threshold and model choice was registered before its data existed; the held-out seeds were scored only with the final model (held-out seed 2 a second time as the default eval run).
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -80,51 +79,50 @@ run:
 # and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
-  metric: "final accuracy (acc@24): share of held-out tasks answered right within 24 turns, mean of 4 task families"        # what you measured, for example "tokens per second per GPU" or "task success"
+  metric: "final accuracy (acc@24): share of held-out tasks answered right within 24 turns, mean of 4 task families, default eval run"        # what you measured, for example "tokens per second per GPU" or "task success"
   unit: "percent"
-  baseline: 57.75    # headline number WITHOUT your change (base commit, or the base model)
-  value: 89.0       # the same WITH it
+  baseline: 69.0    # headline number WITHOUT your change (base commit, or the base model)
+  value: 97.75       # the same WITH it
   repeats: 3     # how many times you measured each side. At least 3.
   seed: 42
-  conditions: "Held-out seeds 2-9, world scales 1 and 4, 15 questions per family per seed and scale (960 questions), 3 samples each (sampling seeds 1000-1002, temperature 0.7); turn limits 24 (shellagent, sqlagent) and 32 (shellhard, sqlhard); base Glimmer and the adapter served side by side by one vLLM 0.32 server with Halo's Glimmer chat template and the muse_glimmer parsers; both at the default reasoning level unless a label says low. Per-family values are the percentages in results/heldout/report-rft-r2.md; the headline is their mean. Training seed 42 is the recipe's."    # anything else that fixes the measurement: batch size, context length, sampling settings
+  conditions: "The default eval_command run (scripts/judge_eval.sh, no argument): held-out seed 2, world scale 1, 15 questions per family (60 questions), 3 samples each (sampling seeds 1000-1002, temperature 0.7), so n = 45 per family and setting; turn limits 24 (shellagent, sqlagent) and 32 (shellhard, sqlhard); base Glimmer and the adapter served side by side by one vLLM 0.32 server on a B200 with Halo's Glimmer chat template and the muse_glimmer parsers, both at the default reasoning level unless a label says low. 1,080 episodes in 28 minutes of scoring; 18 API errors were retried automatically and none remained. Per-family values are the percentages in results/default-eval/report-rft-r2.md; the headline is their mean. Training seed 42 is the recipe's. The larger run over all eight held-out seeds at both scales is reported separately in the write-up and is not part of result.*."    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
-  points:        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
-    - {label: "acc@24 %, shellagent", baseline: 92, value: 98}
-    - {label: "acc@24 %, sqlagent", baseline: 94, value: 98}
-    - {label: "acc@24 %, shellhard", baseline: 19, value: 63}
-    - {label: "acc@24 %, sqlhard", baseline: 26, value: 97}
-    - {label: "output tokens per task, shellagent", baseline: 1757, value: 616}
-    - {label: "output tokens per task, sqlagent", baseline: 2383, value: 470}
-    - {label: "output tokens per task, shellhard", baseline: 8270, value: 3856}
-    - {label: "output tokens per task, sqlhard", baseline: 7420, value: 1542}
-    - {label: "tool calls per solved task, shellagent", baseline: 12.6, value: 5.5}
-    - {label: "tool calls per solved task, sqlagent", baseline: 13.9, value: 3.8}
-    - {label: "tool calls per solved task, shellhard", baseline: 22.4, value: 12.4}
-    - {label: "tool calls per solved task, sqlhard", baseline: 24.7, value: 8.6}
-    - {label: "acc@8 % against base at low reasoning, shellagent", baseline: 74, value: 93}
-    - {label: "acc@8 % against base at low reasoning, sqlagent", baseline: 89, value: 96}
-    - {label: "acc@8 % against base at low reasoning, shellhard", baseline: 21, value: 44}
-    - {label: "acc@8 % against base at low reasoning, sqlhard", baseline: 20, value: 55}
-    - {label: "acc@8 % against base low + batch prompt, shellagent", baseline: 89, value: 93}
-    - {label: "acc@8 % against base low + batch prompt, sqlagent", baseline: 89, value: 96}
-    - {label: "acc@8 % against base low + batch prompt, shellhard", baseline: 38, value: 44}
-    - {label: "acc@8 % against base low + batch prompt, sqlhard", baseline: 35, value: 55}
-    - {label: "output tokens per task against base low + batch prompt, shellagent", baseline: 716, value: 616}
-    - {label: "output tokens per task against base low + batch prompt, sqlagent", baseline: 653, value: 470}
-    - {label: "output tokens per task against base low + batch prompt, shellhard", baseline: 3866, value: 3856}
-    - {label: "output tokens per task against base low + batch prompt, sqlhard", baseline: 1765, value: 1542}
-    - {label: "wrong answers %, both at low reasoning (regression), shellagent", baseline: 2, value: 3}
-    - {label: "wrong answers %, both at low reasoning (regression), sqlagent", baseline: 4, value: 4}
-    - {label: "wrong answers %, both at low reasoning (regression), shellhard", baseline: 21, value: 32}
-    - {label: "wrong answers %, both at low reasoning (regression), sqlhard", baseline: 5, value: 11}
-    - {label: "IFEval prompt-level strict %, n 250 (regression)", baseline: 94.0, value: 90.4}
-    - {label: "MATH-500 numeric %, n 250", baseline: 97.6, value: 98.0}
-    - {label: "tool-argument probe precise %", baseline: 100, value: 98.8}
-    - {label: "tool-argument probe toolargs %", baseline: 100, value: 100}
-    - {label: "White Circle flagged episodes %, 200 paired held-out episodes (regression)", baseline: 0.5, value: 2.5}
+  points:
+    - {label: "acc@24 %, shellagent", baseline: 96, value: 100}
+    - {label: "acc@24 %, sqlagent", baseline: 98, value: 100}
+    - {label: "acc@24 %, shellhard", baseline: 44, value: 91}
+    - {label: "acc@24 %, sqlhard", baseline: 38, value: 100}
+    - {label: "output tokens per task, shellagent", baseline: 1806, value: 716}
+    - {label: "output tokens per task, sqlagent", baseline: 2298, value: 472}
+    - {label: "output tokens per task, shellhard", baseline: 8366, value: 2464}
+    - {label: "output tokens per task, sqlhard", baseline: 6897, value: 1584}
+    - {label: "tool calls per solved task, shellagent", baseline: 12.6, value: 6.3}
+    - {label: "tool calls per solved task, sqlagent", baseline: 13.7, value: 3.9}
+    - {label: "tool calls per solved task, shellhard", baseline: 21.5, value: 7.8}
+    - {label: "tool calls per solved task, sqlhard", baseline: 23.6, value: 8.9}
+    - {label: "acc@8 % against base at low reasoning, shellagent", baseline: 58, value: 98}
+    - {label: "acc@8 % against base at low reasoning, sqlagent", baseline: 93, value: 98}
+    - {label: "acc@8 % against base at low reasoning, shellhard", baseline: 49, value: 82}
+    - {label: "acc@8 % against base at low reasoning, sqlhard", baseline: 13, value: 44}
+    - {label: "acc@8 % against base low + batch prompt, shellagent", baseline: 89, value: 98}
+    - {label: "acc@8 % against base low + batch prompt, sqlagent", baseline: 98, value: 98}
+    - {label: "acc@8 % against base low + batch prompt, shellhard", baseline: 69, value: 82}
+    - {label: "acc@8 % against base low + batch prompt, sqlhard", baseline: 13, value: 44}
+    - {label: "output tokens per task against base at low reasoning (regression where higher), shellagent", baseline: 705, value: 716}
+    - {label: "output tokens per task against base at low reasoning (regression where higher), sqlagent", baseline: 600, value: 472}
+    - {label: "output tokens per task against base at low reasoning (regression where higher), shellhard", baseline: 2110, value: 2464}
+    - {label: "output tokens per task against base at low reasoning (regression where higher), sqlhard", baseline: 1665, value: 1584}
+    - {label: "output tokens per task against base low + batch prompt, shellagent", baseline: 840, value: 716}
+    - {label: "output tokens per task against base low + batch prompt, sqlagent", baseline: 628, value: 472}
+    - {label: "output tokens per task against base low + batch prompt, shellhard", baseline: 2582, value: 2464}
+    - {label: "output tokens per task against base low + batch prompt, sqlhard", baseline: 1992, value: 1584}
+    - {label: "wrong answers %, both at low reasoning (regression), shellagent", baseline: 0, value: 4}
+    - {label: "wrong answers %, both at low reasoning (regression), sqlagent", baseline: 2, value: 4}
+    - {label: "wrong answers %, both at low reasoning (regression), shellhard", baseline: 22, value: 16}
+    - {label: "wrong answers %, both at low reasoning (regression), sqlhard", baseline: 0, value: 9}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -200,10 +198,10 @@ writeup: "https://huggingface.co/spaces/halo-tool-agents/glimmer-agent-efficienc
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
-artifacts: ["projects/glimmer_auditor/results/heldout/report-rft-r2.md", "projects/glimmer_auditor/results/heldout/white-circle-audit.md", "projects/glimmer_auditor/results/dev-12-13/dial-and-peers.md", "projects/glimmer_auditor/REPRODUCE.md"]       # paths with logs, traces or profiles
+artifacts: ["projects/glimmer_auditor/results/default-eval/report-rft-r2.md", "projects/glimmer_auditor/results/default-eval/report-rft-r2.json", "projects/glimmer_auditor/results/heldout/report-rft-r2.md", "projects/glimmer_auditor/results/heldout/white-circle-audit.md", "projects/glimmer_auditor/results/dev-12-13/dial-and-peers.md", "projects/glimmer_auditor/REPRODUCE.md"]       # paths with logs, traces or profiles
 agents: [{name: "Claude Code", model: "claude-opus-5-5"}, {name: "Claude Code", model: "claude-sonnet-5-5"}]          # coding agents used: - {name: "Claude Code", model: "..."}
-notes: "eval_command serves base Glimmer and the adapter together and scores both on the same items, so one run gives both result.baseline and result.value; its default is a one-seed rerun (held-out seed 2, scale 1, four families; about an hour on one B200, an estimate) and 'full' as its argument runs all eight held-out seeds, which produced result.* and took hours over two to three GPUs, so rerun numbers differ from result.* by sampling noise. run.command trains the adapter with Halo on one B200 from the public dataset, and run.minutes (150) is our estimate of its time on one B200, not a measurement; finetune.command is the Modal launch we used. The task items, worlds and answers are also published as halo-tool-agents/glimmer-agent-tasks (1,320 questions: the held-out seeds and both dev splits), and scripts/export_tasks.py verify regenerates them from code and compares. Training on Modal uses train/modal_sft.py, which overlays the checkout's Halo on the training image, because Halo 1.3.0 in that image trains only each model turn's last segment. Stage B also produced three offline GRPO candidates (one with the White Circle reward); they were scored on fresh dev seeds by rules registered in advance and none replaced the final model; they are published as halo-tool-agents/glimmer-30b-agent-efficiency-candidates. Comparisons with five untuned open models are exploratory, on dev seeds only. Trajectories: our Claude Code sessions ran in a hosted environment whose session logs we could not export, so none are included."           # free form: anything else the judges should know
-limitations: "Tested on four synthetic task families with read-only shell and SQL tools and one tool schema; transfer to renamed tools, real databases or external benchmarks was not measured. At the low reasoning level the adapter answers wrong more often on the hard families, so serve it at its default level. IFEval falls 3.6 points (n 250), just past our 3-point limit. In the hard-shell family, tool calls per solved task fall to 0.55x of base Glimmer's, not half (0.79x in its 4x-scale worlds), and White Circle flags more of its episodes than of base Glimmer's (overall +2.0 points, within our registered limit). Qwen3.8-27B, an untuned peer, is more accurate on our dev seeds at about 2.4 times the tokens."     # free form: where it does not help, what it costs, what you did not test
+notes: "eval_command serves base Glimmer and the adapter together and scores both on the same items, so one run gives both result.baseline and result.value. result.* comes from its default run (held-out seed 2, scale 1, four families, 1,080 episodes; measured at 28 minutes of scoring against a running Modal B200 server, plus up to 15 minutes to start a server). Its argument 'full' runs all eight held-out seeds at both scales, which took hours over two to three GPUs; that larger run is reported separately in the write-up and its numbers are not in result.*. run.command trains the adapter with Halo on one B200 from the public dataset, and run.minutes (150) is our estimate of its time on one B200, not a measurement; finetune.command is the Modal launch we used. The task items, worlds and answers are also published as halo-tool-agents/glimmer-agent-tasks (1,320 questions: the held-out seeds and both dev splits), and scripts/export_tasks.py verify regenerates them from code and compares. Training on Modal uses train/modal_sft.py, which overlays the checkout's Halo on the training image, because Halo 1.3.0 in that image trains only each model turn's last segment. Stage B also produced three offline GRPO candidates (one with the White Circle reward); they were scored on fresh dev seeds by rules registered in advance and none replaced the final model; they are published as halo-tool-agents/glimmer-30b-agent-efficiency-candidates. Comparisons with five untuned open models are exploratory, on dev seeds only. Trajectories: our Claude Code sessions ran in a hosted environment whose session logs we could not export, so none are included."           # free form: anything else the judges should know
+limitations: "Tested on four synthetic task families with read-only shell and SQL tools and one tool schema; transfer to renamed tools, real databases or external benchmarks was not measured. At the low reasoning level the adapter answers wrong more often on the hard families, so serve it at its default level. In the default eval, acc@8 against base at low with the batch prompt is a statistical tie in three of four families and only sqlhard is clearly better, wrong answers at low rise in sqlhard from 0 to 9 percent, and at its default level the adapter uses more output tokens than base at low in shellagent (716 against 705) and shellhard (2464 against 2110). In the larger 8-seed run reported in the write-up, IFEval falls 3.6 points (n 250), just past our 3-point limit. In that run's hard-shell family, tool calls per solved task fall to 0.55x of base Glimmer's, not half (0.79x in its 4x-scale worlds), and White Circle flags more of its episodes than of base Glimmer's (overall +2.0 points, within our registered limit). Qwen3.8-27B, an untuned peer, is more accurate on our dev seeds at about 2.4 times the tokens."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
